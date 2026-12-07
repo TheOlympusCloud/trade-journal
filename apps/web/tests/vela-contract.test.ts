@@ -14,6 +14,10 @@ type Obj = Record<PropertyKey, unknown>;
 const missing = (target: unknown, names: readonly string[]) =>
   names.filter((name) => typeof (target as Obj | null | undefined)?.[name] !== "function");
 
+/** The fields in `names` that `target` does not have (the fixes read them as plain values). */
+const absent = (target: unknown, names: readonly string[]) =>
+  names.filter((name) => !(target && typeof target === "object" && name in target));
+
 /** The fixes patch the prototype, so a method moved onto the instance would escape them. */
 const proto = (target: unknown) => (target ? (Object.getPrototypeOf(target) as Obj) : null);
 
@@ -28,7 +32,7 @@ describe("Vela drawing types the fixes replace", () => {
     fixedrangevp: ["barsInSpan", "compute"],
     anchoredvwap: ["series"],
     fibretracement: ["levelLines", "entryLines", "priceRange", "readProps", "writeProps", "schema"],
-    fibextension: ["entryLines"],
+    fibextension: ["levelLines", "entryLines"],
     fibextensiontrend: ["entryLines"],
     position: ["prices", "rewardPct", "riskPct", "targetLabel", "stopLabel"],
   };
@@ -78,6 +82,7 @@ describe("Vela chart internals the fixes wrap", () => {
   it("vela-depth-fix: the drawing controller's startZ", () => {
     const ctrl = (chart.drawings as unknown as Obj).ctrl;
     expect(missing(proto(ctrl), ["startZ"])).toEqual([]);
+    expect(absent((ctrl as Obj | undefined)?.store, ["zCounter"])).toEqual([]);
   });
 
   it("vela-dash-fix: the drawing painter and the indicator drawing scene", () => {
@@ -91,15 +96,25 @@ describe("Vela chart internals the fixes wrap", () => {
     const names = ["clampViewport", "priceScaleBy", "setManualScale"];
     expect(missing(proto(native), names)).toEqual([]);
     expect(missing(native.coords, ["visibleLogicalRange"])).toEqual([]);
+    expect(absent(native.coords, ["width", "spacingScale"])).toEqual([]);
+    expect(absent(native, ["bars", "scaleDragHolder"])).toEqual([]);
     expect(missing(proto(native.chrome), ["paneDrawingsRange"])).toEqual([]);
   });
 
   it("vela-calculation-fixes: the visible range profile layer", () => {
     const layer = native.vpvrRenderer as Obj | undefined;
     expect(missing(layer, ["render"])).toEqual([]);
-    expect(layer && "ctx" in layer).toBe(true);
+    expect(absent(layer, ["ctx", "canvas"])).toEqual([]);
+    expect(missing(native.coords, ["priceToY"])).toEqual([]);
     const gateway = (native.userDrawings as Obj | undefined)?.seriesGateway;
     expect(missing(gateway, ["seriesInRange"])).toEqual([]);
+  });
+
+  it("vela-calculation-fixes: the projector Vela hands the drawings", () => {
+    expect(missing(proto(native), ["drawingProjector"])).toEqual([]);
+    const projector = (native.drawingProjector as () => unknown).call(native);
+    const names = ["xOf", "yOf", "barsBetween", "barsInRange", "seriesInRange"];
+    expect(missing(projector, names)).toEqual([]);
   });
 
   it("vela-calculation-fixes: the native VWAP", () => {

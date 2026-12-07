@@ -587,7 +587,7 @@ function paintProfile(
 
 /**
  * Give a chart's visible range volume profile TradingView's value area and lower-timeframe
- * candles. Vela 0.7.7 keeps this layer internal; when its shape is not the expected one the
+ * candles. Vela 0.7.8 keeps this layer internal; when its shape is not the expected one the
  * chart keeps Vela's own.
  */
 export function patchVisibleRangeProfile(renderer: unknown): boolean {
