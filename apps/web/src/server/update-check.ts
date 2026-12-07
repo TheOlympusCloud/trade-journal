@@ -16,7 +16,7 @@ import appPackage from "../../package.json";
  * `origin`, or this fork's.
  */
 
-export const DEFAULT_UPDATE_REPO = "saurasanchezpablo/trade-journal";
+export const DEFAULT_UPDATE_REPO = "TheOlympusCloud/trade-journal";
 const CHECK_EVERY_MS = 6 * 3_600_000;
 const RETRY_AFTER_MS = 3_600_000;
 const TIMEOUT_MS = 10_000;

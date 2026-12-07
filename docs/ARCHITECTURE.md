@@ -302,10 +302,10 @@ resolve a conflict there, and the files each add-on owns. In short:
   symbol, and the 0.2.0 package release. A trial merge conflicts in 6 files: `CHANGELOG.md`,
   `components/manual-trade-entry.tsx`, `server/executions.ts`,
   `packages/importers/src/{numbers,types}.ts` and `packages/importers/tests/importers.test.ts`.
-- **Repository identity**: the README's clone URL and `DEFAULT_UPDATE_REPO`
-  (`server/update-check.ts`) point at `saurasanchezpablo/trade-journal`, while this checkout's
-  origin is `TheOlympusCloud/trade-journal`. Docker images have no `.git`, so they use the
-  default unless `JOURNAL_UPDATE_REPO` is set.
+- **Repository identity**: `TheOlympusCloud/trade-journal` is the fork's canonical repository.
+  The README's clone URL and `DEFAULT_UPDATE_REPO` (`server/update-check.ts`) point at it.
+  Docker images have no `.git`, so their update check uses that default unless
+  `JOURNAL_UPDATE_REPO` is set.
 
 ## Tests and coverage
 

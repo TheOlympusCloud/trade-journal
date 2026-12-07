@@ -51,6 +51,7 @@ touches as little as possible.
 | `packages/core/src/index.ts` (backtesting)                                               | `export * from "./backtest";` for the fork's `packages/core/src/backtest.ts`.                                                                                     | Re-add the export.                                                               |
 | `apps/web/src/app/journal/[date]/page.tsx` (external analysis)                           | `<ExternalOpinions>` above "Ask about this day", appending to the note like recaps.                                                                               | Re-add the import and the element.                                               |
 | `apps/web/src/server/market-data/http.ts`, `transport.ts`, `public-crypto.ts`            | Concurrent grid-aligned `windows()`, per-host `HOST_LIMITS`, hour-long cache for past pages, Binance symbol details beside the candles.                           | Keep upstream's adapters and re-add the pacing, paging and cache changes.        |
+| `README.md` (canonical repository)                                                       | The clone URL points at `TheOlympusCloud/trade-journal`.                                                                                                          | Keep upstream's README and re-point the clone URL.                               |
 
 Nothing else upstream owns is changed: the add-ons create their own tables, and the only
 schema upgrade in upstream files is the chart analyses' columns (`layers_json`,
