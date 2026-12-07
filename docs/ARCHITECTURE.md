@@ -62,9 +62,9 @@ Notes:
 
 - The root scripts call `pnpm` recursively, so `pnpm` must be on `PATH`; `corepack pnpm …` alone
   is not enough for `typecheck`.
-- `review-export.test.ts` ("exports a paginated PDF …") embeds a subset of Noto Sans and takes
-  5.2–5.4 s on a loaded machine, over vitest's 5 s default, so it fails there. It passes on a
-  quiet machine. See [Quality hotspots](#quality-hotspots).
+- Fixed on 2026-12-07: `review-export.test.ts` ("exports a paginated PDF …") embeds a subset of
+  Noto Sans and took 5.2–5.4 s on a loaded machine, over vitest's 5 s default, so it failed
+  there. It takes 3.5 s alone and 7 s in a full run, and now has a 30 s timeout.
 - Live tests are skipped unless `LIVE_MARKET_DATA`, `LIVE_YOUTUBE` or `LIVE_RESEARCH` is set;
   they call the real services.
 - `scripts/benchmark-journal.py` measures a running journal's API; `scripts/verify-features.py`
@@ -391,8 +391,7 @@ Ordered by risk. Each was confirmed in the code at `fecc5fb`.
 12. **Smaller items**: the sign-in throttle trusts `X-Forwarded-For`; `server/crypto.ts` runs
     `scryptSync` on every encrypt or decrypt when `JOURNAL_SECRET` is set; `accounts.auto_sync`
     is editable but nothing schedules a sync; no test checks that every `t("…")` has a Spanish
-    entry, and duplicate keys across `lib/i18n/*` silently override; the PDF export test runs
-    close to its 5 s timeout.
+    entry, and duplicate keys across `lib/i18n/*` silently override.
 
 ## Opportunities
 
