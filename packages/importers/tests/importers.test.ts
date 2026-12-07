@@ -317,6 +317,15 @@ describe("parsing primitives survive the mess real exports contain", () => {
     expect(result.warnings).toEqual([]);
   });
 
+  it("a sign after the currency symbol keeps the earlier reading, so a reimport over it is refused", () => {
+    const result = parseAuto(`Date,Time,Symbol,Quantity,Price,Side
+2026-01-05,09:31:00,SPREAD,1,$-12.50,Buy
+2026-01-05,10:15:00,SPREAD,1,$(45.20),Sell`)!;
+    expect(result.executions.map((e) => e.price)).toEqual([-12.5, -45.2]);
+    // The earlier parser lost the sign after "$"; its rows must still be recognised.
+    expect(result.executions.map((e) => e.legacy)).toEqual([{ price: 12.5 }, { price: 45.2 }]);
+  });
+
   it("an ambiguous thousands comma in a file without decimals is read as thousands and flagged", () => {
     const result = parseAuto(`Date,Time,Symbol,Quantity,Price,Side
 2026-01-05,09:31:00,AAPL,"1,500",185,Buy`)!;
