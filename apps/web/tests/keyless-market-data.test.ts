@@ -359,6 +359,73 @@ describe("Yahoo Finance candles", () => {
   });
 });
 
+describe("history pages kept in the cache", () => {
+  // Each source names a page's end differently: Binance `endTime`, OKX `after`, Yahoo
+  // `period2` in seconds and Nasdaq `todate`, a day.
+  const sources = [
+    {
+      id: "binance",
+      symbol: "BTCUSDT",
+      page: "/klines",
+      reply: (url: URL) =>
+        url.pathname.endsWith("/exchangeInfo")
+          ? Response.json({ symbols: [{ symbol: "BTCUSDT", quoteAsset: "USDT" }] })
+          : Response.json([]),
+    },
+    {
+      id: "okx",
+      symbol: "BTC-USDT",
+      dataset: "spot",
+      page: "/history-candles",
+      reply: (url: URL) =>
+        url.pathname.endsWith("/instruments")
+          ? Response.json({ code: "0", data: [{ instId: "BTC-USDT", quoteCcy: "USDT" }] })
+          : Response.json({ code: "0", data: [] }),
+    },
+    {
+      id: "yahoo",
+      symbol: "AAPL",
+      page: "/chart/",
+      reply: () =>
+        Response.json({
+          chart: {
+            result: [{ meta: { currency: "USD" }, timestamp: [], indicators: { quote: [{}] } }],
+            error: null,
+          },
+        }),
+    },
+    {
+      id: "nasdaq",
+      symbol: "AAPL",
+      dataset: "stocks",
+      resolution: "1d" as const,
+      page: "/historical",
+      reply: () => Response.json({ data: { tradesTable: { rows: [] } } }),
+    },
+  ];
+  afterEach(() => vi.useRealTimers());
+
+  it.each(sources)(
+    "keeps $id pages that ended days ago past 15 s, but not its latest page",
+    async ({ id, symbol, dataset, resolution = "1h" as const, page, reply }) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      replies = reply;
+      const now = Date.now();
+      const pages = () => calls.filter((url) => url.pathname.includes(page)).length;
+      const read = (from: number, to: number) =>
+        providerFor(id).history({ symbol, dataset, resolution, from, to }, "");
+      await read(now - 3 * D, now - 2 * D);
+      await read(now - 2 * H, now);
+      const fetched = pages();
+      vi.setSystemTime(now + M);
+      await read(now - 3 * D, now - 2 * D);
+      expect(pages()).toBe(fetched);
+      await read(now - 2 * H, now);
+      expect(pages()).toBeGreaterThan(fetched);
+    },
+  );
+});
+
 describe("a trade's instrument on the keyless sources", () => {
   it("reads currency pairs however brokers write them, and nothing else as one", () => {
     for (const symbol of [
