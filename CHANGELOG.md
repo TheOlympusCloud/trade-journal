@@ -102,6 +102,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Fixed
 
+- Finished Yahoo Finance, OKX and Nasdaq candle pages are kept in memory for an hour, as for the other sources, instead of being fetched again after 15 seconds; this spares Yahoo, the most throttled source
 - A trade keeps its notes, tags, mistakes, rating, playbook, stops, rule checks, chart links, files and AI chats when fills from before its first one arrive later (a fuller import, a later broker sync or a typed-in entry). They used to be lost because the trade's opening time, and so its identity, changed
 - A symbol's price decimals stay on the chart's price axis after the chart loads more candles or switches candle size (a late symbol lookup could reset them to automatic)
 - A replay rewound or restarted no longer shows fill labels from later in the trade: the labels follow the revealed candles

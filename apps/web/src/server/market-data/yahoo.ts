@@ -145,17 +145,22 @@ export const yahoo: MarketDataProvider = {
     let currency: string | undefined;
     const bars: MarketBar[] = [];
     for (const page of pages) {
+      const end = Math.ceil(page.to / 1000);
       const query = new URLSearchParams({
         interval: native.interval,
         // A daily request starts a day early: Yahoo stamps a day at the exchange's opening.
         period1: String(Math.floor((page.from - (daily ? DAY : 0)) / 1000)),
-        period2: String(Math.ceil(page.to / 1000)),
+        period2: String(end),
         includePrePost: "false",
       });
+      // Candles start at the session's open (13:30 UTC in New York), not on the hour, so the
+      // last one can be forming for a candle after period2: until then, keep it for seconds.
+      const forming = end * 1000 + RESOLUTIONS[request.resolution] > Date.now() - 300_000;
       const reply = yahooBars(
         await readYahoo(
           `${YAHOO}/v8/finance/chart/${encodeURIComponent(request.symbol)}?${query}`,
           request.signal,
+          forming ? { ttlMs: 15_000 } : {},
         ),
         daily,
       );

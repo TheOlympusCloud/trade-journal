@@ -369,9 +369,12 @@ Ordered by risk. Each was confirmed in the code at `fecc5fb`.
    places with different fix sets: `components/backtest/backtest-chart.tsx` never applies the
    drawing fixes, so Elliott counts, Fibonacci direction and volume profile in a backtest depend
    on whether Charts was opened first in the tab.
-6. **Market-data cache misses for Yahoo and OKX.** `transport.ts` decides a page is history from
-   `end`, `to` or `endTime`; Yahoo pages use `period2` and OKX pages `after`, so their finished
-   candles expire after 15 s instead of the documented hour. Yahoo is the most throttled source.
+6. **Fixed on 2026-12-07: market-data cache misses for Yahoo and OKX.** `transport.ts` decided a
+   page was history from `end`, `to` or `endTime`; Yahoo pages use `period2` (in seconds), OKX
+   pages `after` and Nasdaq `todate`, so their finished candles expired after 15 s instead of the
+   documented hour. The transport now reads all six names, in seconds or milliseconds. Yahoo's
+   candles start at the session's open, off the hour, so its adapter keeps a page for 15 s until
+   one candle after its end. Test: `keyless-market-data.test.ts`.
 7. **Backtest progress can be lost.** The session's `pagehide` save uses `keepalive` with no size
    guard, so a body over the browsers' 64 KB keepalive limit is dropped; the other autosaves
    guard at 50,000 characters (`lib/use-autosave.ts`) and 60,000
@@ -406,7 +409,7 @@ Ranked by value for effort. Effort: S under a day, M one to three days, L more.
 | 2   | Done on 2026-12-07: upstream's 15 commits merged (Binance futures and Webull sync, Hyperliquid import, partial-fill and importer fixes) | Feature     | M      |
 | 3   | Done on 2026-12-07: reliable gates (PDF export test timeout, exact Vela pin, a test that every patched Vela method exists)              | Quality     | S      |
 | 4   | One shared `mountVela()` applying every fix, used by all six charts (fixes the backtest gap)                                            | Fix         | S–M    |
-| 5   | Cache finished Yahoo and OKX candle pages for an hour (`ttlMs` in the adapters)                                                         | Performance | S      |
+| 5   | Done on 2026-12-07: finished Yahoo, OKX and Nasdaq candle pages cached for an hour (hotspot 6)                                          | Performance | S      |
 | 6   | Backtest saves: throttle instead of debounce, guard the `keepalive` size                                                                | Fix         | S      |
 | 7   | Abort signals and timeouts on all AI calls; a cheaper background model setting; a token ledger with a daily cap                         | Cost/safety | S + M  |
 | 8   | Date and symbol filters in SQL (padded UTC window, expression index), server-side paging for `/api/trades`, the two missing indexes     | Performance | M      |
