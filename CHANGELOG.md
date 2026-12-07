@@ -90,7 +90,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Merged the upstream journal's October 2026 updates: Google Gemini stays available beside the new OpenAI-compatible server, Settings are grouped into sections (**Language** is under General), and the new account currencies, XTB and IBKR XML imports, Open/Close position files, AI statement parsing, folder deletion, trade rating and trade navigation are in Spanish too. The trade replay keeps its animated candles with the new icon controls and a previous-candle step
 - Charts are faster with many drawings and live prices: the layers panel no longer slows down with deep wave counts, live ticks only redraw the price, bulk drawing edits refresh once, zone statistics and trade labels are not recomputed on every tick, and saved analyses, day versions and background alert checks read far less from the database
-- Vela upgraded to 0.7.7 (required by its Pine add-on)
+- Vela upgraded to 0.7.8 (required by its Pine add-on) and pinned to that exact version: the chart fixes wrap its internals, and a test now fails when an upgrade renames or removes one
 - Data loads render as React transitions, so a tab change paints progressively instead of freezing while every card and chart mounts at once
 - The development server runs on Turbopack, roughly halving first-visit compile times when switching tabs in `pnpm dev`
 - Removed the gradient accent bar and gradient Edge Score number; the active nav item and the score now use the solid brand blue

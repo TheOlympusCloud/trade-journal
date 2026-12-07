@@ -54,7 +54,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/importers
       '@luxalgo/vela':
-        specifier: ^0.7.7
+        specifier: 0.7.8
         version: 0.7.8
       '@luxalgo/vela-pinets':
         specifier: ^0.2.13

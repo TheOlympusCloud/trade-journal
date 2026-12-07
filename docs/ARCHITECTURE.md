@@ -337,7 +337,9 @@ resolve a conflict there, and the files each add-on owns. In short:
   `components/analysis-chart.tsx` (1,522), `components/prop-firm-tracker.tsx` (1,236),
   `components/backtest/session-workspace.tsx` (1,098), `app/page.tsx` (951),
   `app/video-intelligence/page.tsx` (902), `components/chart-overlays.ts` (652).
-- Tests of the Vela patches use hand-made fakes, not the real Vela renderer.
+- Tests of the Vela patches use hand-made fakes, not the real Vela renderer. Since 2026-12-07,
+  `vela-contract.test.ts` mounts the real Vela in jsdom and checks that every method the fixes
+  override, wrap or call still exists.
 
 ## Quality hotspots
 
@@ -362,7 +364,8 @@ Ordered by risk. Each was confirmed in the code at `fecc5fb`.
    Anthropic model is `claude-opus-5`, used by background jobs too. Only video intelligence
    records token use; there is no budget or daily cap.
 5. **Fragile Vela patching.** Fixes wrap private Vela methods and silently do nothing when one
-   is renamed; `@luxalgo/vela` is a caret range (`^0.7.7`). Vela setup is repeated in six
+   is renamed; since 2026-12-07 `vela-contract.test.ts` fails on such a rename and
+   `@luxalgo/vela` is pinned to `0.7.8` (it was `^0.7.7`). Vela setup is repeated in six
    places with different fix sets: `components/backtest/backtest-chart.tsx` never applies the
    drawing fixes, so Elliott counts, Fibonacci direction and volume profile in a backtest depend
    on whether Charts was opened first in the tab.
@@ -401,7 +404,7 @@ Ranked by value for effort. Effort: S under a day, M one to three days, L more.
 | --- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------ |
 | 1   | Done on 2026-12-07: one annotation-preserving rebuild for import, sync, manual entry and corrections (hotspot 1); propose upstream      | Fix         | M      |
 | 2   | Done on 2026-12-07: upstream's 15 commits merged (Binance futures and Webull sync, Hyperliquid import, partial-fill and importer fixes) | Feature     | M      |
-| 3   | Reliable gates: a timeout for the PDF export test, an exact Vela pin and a contract test that every patched Vela method exists          | Quality     | S      |
+| 3   | Done on 2026-12-07: reliable gates (PDF export test timeout, exact Vela pin, a test that every patched Vela method exists)              | Quality     | S      |
 | 4   | One shared `mountVela()` applying every fix, used by all six charts (fixes the backtest gap)                                            | Fix         | S–M    |
 | 5   | Cache finished Yahoo and OKX candle pages for an hour (`ttlMs` in the adapters)                                                         | Performance | S      |
 | 6   | Backtest saves: throttle instead of debounce, guard the `keepalive` size                                                                | Fix         | S      |
