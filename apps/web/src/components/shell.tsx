@@ -210,7 +210,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <div>
         {t("Open source")} ·{" "}
         <a
-          href="https://github.com/LuxAlgo/trade-journal"
+          href="https://github.com/TheOlympusCloud/trade-journal"
           className="underline underline-offset-2 hover:text-foreground"
           target="_blank"
           rel="noreferrer"

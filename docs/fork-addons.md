@@ -52,6 +52,7 @@ touches as little as possible.
 | `apps/web/src/app/journal/[date]/page.tsx` (external analysis)                           | `<ExternalOpinions>` above "Ask about this day", appending to the note like recaps.                                                                               | Re-add the import and the element.                                               |
 | `apps/web/src/server/market-data/http.ts`, `transport.ts`, `public-crypto.ts`            | Concurrent grid-aligned `windows()`, per-host `HOST_LIMITS`, hour-long cache for past pages, Binance symbol details beside the candles.                           | Keep upstream's adapters and re-add the pacing, paging and cache changes.        |
 | `README.md` (canonical repository)                                                       | The clone URL points at `TheOlympusCloud/trade-journal`.                                                                                                          | Keep upstream's README and re-point the clone URL.                               |
+| `SECURITY.md`, `package.json`, `components/shell.tsx`, `app/page.tsx` (canonical repo)   | The security report link, the root `repository` field, the sidebar's GitHub link and the edge-score formula link point at `TheOlympusCloud/trade-journal`.        | Keep upstream's version and re-point the link.                                   |
 
 Nothing else upstream owns is changed: the add-ons create their own tables, and the only
 schema upgrade in upstream files is the chart analyses' columns (`layers_json`,
