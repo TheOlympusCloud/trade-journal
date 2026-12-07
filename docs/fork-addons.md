@@ -52,6 +52,7 @@ touches as little as possible.
 | `apps/web/src/app/journal/[date]/page.tsx` (external analysis)                           | `<ExternalOpinions>` above "Ask about this day", appending to the note like recaps.                                                                               | Re-add the import and the element.                                               |
 | `apps/web/src/server/market-data/http.ts`, `transport.ts`, `public-crypto.ts`            | Concurrent grid-aligned `windows()`, per-host `HOST_LIMITS`, hour-long cache for past pages, Binance symbol details beside the candles.                           | Keep upstream's adapters and re-add the pacing, paging and cache changes.        |
 | `README.md` (canonical repository)                                                       | The clone URL points at `TheOlympusCloud/trade-journal`.                                                                                                          | Keep upstream's README and re-point the clone URL.                               |
+| `SECURITY.md`, `package.json`, `components/shell.tsx`, `app/page.tsx` (canonical repo)   | The security report link, the root `repository` field, the sidebar's GitHub link and the edge-score formula link point at `TheOlympusCloud/trade-journal`.        | Keep upstream's version and re-point the link.                                   |
 
 Nothing else upstream owns is changed: the add-ons create their own tables, and the only
 schema upgrade in upstream files is the chart analyses' columns (`layers_json`,
@@ -95,6 +96,35 @@ with these decisions:
 - **Tests changed for the fork**: `ai-settings-ui.test.ts` (Gemini connection),
   `ai-import-ui.test.ts` (renders inside `PrivacyProvider`, since fees respect privacy
   mode).
+
+## Upstream merge of 2026-12-07
+
+Upstream's 15 commits up to `31b99fd` (broker-sdk 0.6.0 with Binance USDⓈ-M futures and Webull
+sync, identical partial fills kept on sync and IBKR Flex XML, a Hyperliquid CSV importer,
+manual trades with several targets at one price, the day P&L chart in the display timezone,
+negative amounts after a currency symbol, the 0.2.0 package release) were merged with these
+decisions:
+
+- **Fill validation and manual fills** (`server/executions.ts`): `executionProblem` keeps the
+  fork's UTC-offset rule for manual fills and adds upstream's checks on `occurrence` and
+  `hashQuantity`. Manual fills are first stored as UTC instants, then upstream's
+  `numberIdenticalFills` numbers identical legs, so one moment written two ways is still two
+  legs (test: `manual-fills.test.ts`).
+- **Fill type** (`packages/importers/src/types.ts`): `ImportedExecution` has the fork's
+  `reconstruction` and upstream's `occurrence` and `hashQuantity`.
+- **Amounts** (`packages/importers/src/numbers.ts`): upstream fixed its old `parseMoney`, which
+  in the fork is `legacyParseMoney`. The legacy reader stays as earlier imports read values, so
+  it still recognises their rows. The fix went into the fork's `parseMoney` instead: currency
+  symbols and spaces are removed before parentheses and the sign are read, so `$(45.20)` is
+  -45.2 (it was NaN). Both sides' tests are kept in `importers.test.ts`.
+- **Manual trade entry** (`components/manual-trade-entry.tsx`): both sides refuse a partly
+  filled leg. The fork's version stays, with its translated message; upstream's English-only
+  hint is dropped.
+- **Day page** (`app/journal/[date]/page.tsx`): both sides showed the intraday P&L chart in the
+  journal's timezone the same way. Git kept both `formatTimestamp` imports; one was removed.
+- **CHANGELOG**: both sides' entries are kept. The fork's line for the day chart's timezone
+  gave way to upstream's (#61), which describes the same fix. Upstream's manual-leg and
+  `$(45.20)` fixes came without an entry; the fork added one and extended another.
 
 ## Bug fixes in upstream code
 

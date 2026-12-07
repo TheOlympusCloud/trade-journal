@@ -447,7 +447,7 @@ function DashboardContent({
                         link: (
                           <a
                             className="underline"
-                            href="https://github.com/LuxAlgo/trade-journal/blob/main/docs/edge-score.md"
+                            href="https://github.com/TheOlympusCloud/trade-journal/blob/main/docs/edge-score.md"
                             target="_blank"
                             rel="noreferrer"
                           >

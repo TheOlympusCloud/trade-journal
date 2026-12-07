@@ -7,15 +7,14 @@ const AMBIGUOUS_DOT = /^[1-9]\d{0,2}\.\d{3}$/;
 
 /** Currency, parentheses and sign stripped: the digits and separators left, and the sign. */
 const unsigned = (value: string): { text: string; negative: boolean } => {
-  let text = value.trim();
+  // The sign may sit before or after the currency symbol: "-$12.50", "$-12.50", "$(45.20)".
+  let text = value.trim().replace(/[$€£\s]/g, "");
   let negative = false;
   const paren = text.match(/^\((.*)\)$/);
   if (paren) {
     negative = true;
     text = paren[1]!;
   }
-  // The sign may sit before or after the currency symbol: "-$12.50", "$-12.50".
-  text = text.replace(/[$€£\s]/g, "");
   if (text.startsWith("-")) {
     negative = !negative;
     text = text.slice(1);

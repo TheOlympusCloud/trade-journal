@@ -4,8 +4,8 @@ A map of this fork for people about to change it: how to build it, where each fe
 how data moves, what differs from upstream, and where the risks and opportunities are.
 Feature behaviour is documented in the other files in `docs/`; this one links them together.
 
-Snapshot: `main` at `fecc5fb` (2026-10-23). Upstream base: `f4784d6`, LuxAlgo/trade-journal
-as merged on 2026-10-15.
+Snapshot: `main` at `fecc5fb` (2026-10-23); sizes and counts are from it. Upstream base:
+`31b99fd`, LuxAlgo/trade-journal as merged on 2026-12-07.
 
 ## At a glance
 
@@ -144,12 +144,13 @@ Every source of fills ends in `insertExecutions`, then a rebuild of the account'
      from an encrypted 30-minute preview token;
    - a column mapping (`parseWithMapping`), optionally suggested by `/api/ai/suggest-mapping`;
    - IBKR Flex XML (`parseFlexXmlImport`);
-   - otherwise `parseAuto` (`packages/importers/src/detect.ts`): 13 header signatures first,
+   - otherwise `parseAuto` (`packages/importers/src/detect.ts`): 14 header signatures first,
      then the history adapters (MetaTrader, MT5 deals, TradingView, generic), whose trade rows
      are rebuilt into fills by `history/reconstruct.ts`. No match returns `needsMapping` and the
      page opens the column mapper.
-3. **Preview**: reconciliation (IBKR Flex, XTB holdings, NinjaTrader account mapping and fees
-   in `server/ninjatrader-import.ts`); the first 50 rows go back to the page.
+3. **Preview**: reconciliation (IBKR Flex, XTB holdings, Hyperliquid files against broker sync
+   in `server/hyperliquid-import.ts`, NinjaTrader account mapping and fees in
+   `server/ninjatrader-import.ts`); the first 50 rows go back to the page.
 4. **Commit**: the browser sends the file again and the server parses it again.
 5. **Other entry points**: broker sync (`server/sync.ts`: decrypt credentials,
    `@luxalgo/broker-sdk` `fetchSnapshot()`, `brokerTradesToExecutions`) on account creation or
@@ -158,7 +159,8 @@ Every source of fills ends in `insertExecutions`, then a rebuild of the account'
    imports and sync, strict for manual), refuses hashes from older parser versions, skips fills
    the user removed (`removed_fills`), applies the default fee, and inserts with
    `ON CONFLICT DO NOTHING` on `(account_id, content_hash)`. The hash (`server/ids.ts`) is
-   SHA-256 over symbol, side, quantity, price, time and the history group.
+   SHA-256 over symbol, side, quantity, price, time and the history group, plus a copy number
+   for identical fills from sync, IBKR Flex XML or one manual entry (`numberIdenticalFills`).
 7. **Rebuild** (`server/rebuild.ts`): loads every fill of the account, runs core
    `buildRoundTrips` (FIFO, LIFO or weighted average; global symbol multipliers), upserts each
    trade by its key `account|symbol|direction|openedAt[|import:group]` (plus `|1`, `|2`, … when
@@ -295,15 +297,20 @@ resolve a conflict there, and the files each add-on owns. In short:
   `NAV` entries, with their own tables, so upstream merges stay small. The exceptions are the
   heavily changed upstream files `components/trade-market-data.tsx`, `components/shell.tsx`,
   the trade and day pages, and `server/executions.ts`.
-- **Upstream has moved on**: LuxAlgo `main` (`31b99fd`, 2026-11-29) has 15 commits the fork lacks:
-  broker-sdk 0.6.0 (Binance USDⓈ-M futures sync, Webull fix), identical partial fills kept on
-  sync, IBKR Flex execution rows only, a Hyperliquid CSV importer, manual trades with several
-  targets closing, the day P&L chart in the display timezone, negative amounts after a currency
-  symbol, and the 0.2.0 package release. A trial merge conflicts in 6 files: `CHANGELOG.md`,
-  `components/manual-trade-entry.tsx`, `server/executions.ts`,
-  `packages/importers/src/{numbers,types}.ts` and `packages/importers/tests/importers.test.ts`.
+- **Upstream merges**: the fork follows LuxAlgo `main` with merge commits. The last one, on
+  2026-12-07, brought in 15 commits up to `31b99fd` (2026-11-29): broker-sdk 0.6.0 (Binance
+  USDⓈ-M futures sync, Webull fix), identical partial fills kept on sync, IBKR Flex execution
+  rows only, a Hyperliquid CSV importer, manual trades with several targets closing, the day
+  P&L chart in the display timezone, negative amounts after a currency symbol, and the 0.2.0
+  package release. Six files conflicted: `CHANGELOG.md`, `components/manual-trade-entry.tsx`,
+  `server/executions.ts`, `packages/importers/src/{numbers,types}.ts` and
+  `packages/importers/tests/importers.test.ts`. `fork-addons.md` ("Upstream merge of
+  2026-12-07") records how each was resolved.
 - **Repository identity**: `TheOlympusCloud/trade-journal` is the fork's canonical repository.
-  The README's clone URL and `DEFAULT_UPDATE_REPO` (`server/update-check.ts`) point at it.
+  The README's clone URL, `DEFAULT_UPDATE_REPO` (`server/update-check.ts`), the root
+  `package.json` repository, `SECURITY.md`, the sidebar's GitHub link and the edge-score formula
+  link point at it. Upstream attribution (CHANGELOG issue links, `TRADEMARKS.md`, the published
+  packages' metadata) still names LuxAlgo.
   Docker images have no `.git`, so their update check uses that default unless
   `JOURNAL_UPDATE_REPO` is set.
 
@@ -392,7 +399,7 @@ Ranked by value for effort. Effort: S under a day, M one to three days, L more.
 | #   | Opportunity                                                                                                                             | Kind        | Effort |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------ |
 | 1   | One annotation-preserving rebuild shared by import, sync, manual entry, transfers and corrections (hotspot 1); worth proposing upstream | Fix         | M      |
-| 2   | Merge upstream's 15 commits: Binance futures and Webull sync, Hyperliquid import, partial-fill and importer fixes (6 conflicting files) | Feature     | M      |
+| 2   | Done on 2026-12-07: upstream's 15 commits merged (Binance futures and Webull sync, Hyperliquid import, partial-fill and importer fixes) | Feature     | M      |
 | 3   | Reliable gates: a timeout for the PDF export test, an exact Vela pin and a contract test that every patched Vela method exists          | Quality     | S      |
 | 4   | One shared `mountVela()` applying every fix, used by all six charts (fixes the backtest gap)                                            | Fix         | S–M    |
 | 5   | Cache finished Yahoo and OKX candle pages for an hour (`ttlMs` in the adapters)                                                         | Performance | S      |
