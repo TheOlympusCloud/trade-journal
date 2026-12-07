@@ -307,7 +307,10 @@ resolve a conflict there, and the files each add-on owns. In short:
   `packages/importers/tests/importers.test.ts`. `fork-addons.md` ("Upstream merge of
   2026-12-07") records how each was resolved.
 - **Repository identity**: `TheOlympusCloud/trade-journal` is the fork's canonical repository.
-  The README's clone URL and `DEFAULT_UPDATE_REPO` (`server/update-check.ts`) point at it.
+  The README's clone URL, `DEFAULT_UPDATE_REPO` (`server/update-check.ts`), the root
+  `package.json` repository, `SECURITY.md`, the sidebar's GitHub link and the edge-score formula
+  link point at it. Upstream attribution (CHANGELOG issue links, `TRADEMARKS.md`, the published
+  packages' metadata) still names LuxAlgo.
   Docker images have no `.git`, so their update check uses that default unless
   `JOURNAL_UPDATE_REPO` is set.
 
