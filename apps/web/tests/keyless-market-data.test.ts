@@ -41,6 +41,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   marketTransport.clear();
@@ -332,6 +333,32 @@ describe("Yahoo Finance candles", () => {
     ).rejects.toThrow(/Choose 1h or 1d/);
   });
 
+  it("asks again while a page's last candle is forming, even one that starts off the hour", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // New York's hourly candles start at :30, so the 14:30 one closes at 15:30.
+    const open = Date.UTC(2026, 11, 7, 14, 30);
+    let close = 100;
+    replies = () =>
+      chart([open / 1000], {
+        open: [100],
+        high: [Math.max(100, close)],
+        low: [100],
+        close: [close],
+        volume: [1],
+      });
+    const read = () =>
+      yahoo.history(
+        { symbol: "AAPL", resolution: "1h", from: open - 2 * H, to: open + 10 * M },
+        "",
+      );
+    // At 15:10 the page's end (14:40) is half an hour old, but its candle is still forming.
+    vi.setSystemTime(open + 40 * M);
+    await read();
+    close = 130;
+    vi.setSystemTime(open + 70 * M);
+    expect((await read()).bars.at(-1)).toMatchObject({ time: open, close: 130 });
+  });
+
   it("names prices in pence, and explains Yahoo refusing the network", async () => {
     const open = Date.UTC(2026, 8, 28, 8) / 1000;
     replies = () =>
@@ -403,7 +430,6 @@ describe("history pages kept in the cache", () => {
       reply: () => Response.json({ data: { tradesTable: { rows: [] } } }),
     },
   ];
-  afterEach(() => vi.useRealTimers());
 
   it.each(sources)(
     "keeps $id pages that ended days ago past 15 s, but not its latest page",

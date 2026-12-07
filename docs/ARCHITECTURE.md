@@ -369,8 +369,9 @@ Ordered by risk. Each was confirmed in the code at `fecc5fb`.
 6. **Fixed on 2026-12-07: market-data cache misses for Yahoo and OKX.** `transport.ts` decided a
    page was history from `end`, `to` or `endTime`; Yahoo pages use `period2` (in seconds), OKX
    pages `after` and Nasdaq `todate`, so their finished candles expired after 15 s instead of the
-   documented hour. The transport now reads all six names, in seconds or milliseconds. Test:
-   `keyless-market-data.test.ts`.
+   documented hour. The transport now reads all six names, in seconds or milliseconds. Yahoo's
+   candles start at the session's open, off the hour, so its adapter keeps a page for 15 s until
+   one candle after its end. Test: `keyless-market-data.test.ts`.
 7. **Backtest progress can be lost.** The session's `pagehide` save uses `keepalive` with no size
    guard, so a body over the browsers' 64 KB keepalive limit is dropped; the other autosaves
    guard at 50,000 characters (`lib/use-autosave.ts`) and 60,000
