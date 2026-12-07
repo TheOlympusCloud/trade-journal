@@ -27,6 +27,13 @@ export const HOST_LIMITS: Record<string, { concurrent: number; intervalMs: numbe
   "query1.finance.yahoo.com": { concurrent: 1, intervalMs: 700 },
 };
 
+/**
+ * Query parameters that hold a history page's newest time, as each source names it: `end`,
+ * `to` or `endTime` on most, `period2` on Yahoo, `after` on OKX (its candles are older than
+ * it) and `todate` on Nasdaq. Kraken's pages run to the present and have none.
+ */
+const PAGE_ENDS = ["end", "to", "endTime", "period2", "after", "todate"];
+
 /** Process-local GET transport. Credentials are hashed, never stored in cache keys. */
 export function createMarketTransport({
   minIntervalMs = 350,
@@ -163,8 +170,10 @@ export function createMarketTransport({
           const size = Buffer.byteLength(JSON.stringify(value), "utf8");
           // Recent responses expire quickly; old completed windows can be shared longer.
           const query = new URL(url).searchParams;
-          const end = query.get("end") ?? query.get("to") ?? query.get("endTime");
-          const endTime = end && /^\d+$/.test(end) ? Number(end) : Date.parse(end ?? "");
+          const end = PAGE_ENDS.map((name) => query.get(name)).find((v) => v !== null) ?? "";
+          const stamp = /^\d+$/.test(end) ? Number(end) : Date.parse(end);
+          // Unix seconds (Yahoo) sit far below any millisecond time after 1973.
+          const endTime = stamp < 1e11 ? stamp * 1000 : stamp;
           // Candles that ended over five minutes ago never change: keep them for an hour.
           const ttl = options.ttlMs ?? (endTime < Date.now() - 300_000 ? 3_600_000 : 15_000);
           if (size <= 4 * 1024 * 1024) {

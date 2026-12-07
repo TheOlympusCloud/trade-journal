@@ -5,12 +5,11 @@ import {
   type ImportedExecution,
 } from "@luxalgo/journal-importers";
 import { db, executions, accounts, trades } from "@/db";
-import { executionHash, newId, nowIso } from "./ids";
+import { executionHash, newId, nowIso, numberIdenticalFills } from "./ids";
 import { rebuildAccount } from "./rebuild";
 import { getJournalDefaults } from "./settings";
 import { defaultFee } from "@/lib/journal-defaults";
 import { requireValue } from "./api";
-import { deleteTradeReferences } from "./trade-references";
 import { removedFillHashes } from "./fill-corrections";
 import { positionImportErrors } from "./position-import";
 
@@ -49,6 +48,16 @@ export const executionProblem = (row: unknown, source: ExecutionSource): string 
   // A typed-in time without an offset would be read in the server's own timezone.
   if (source === "manual" && !EXPLICIT_INSTANT.test(r.executedAt.trim()))
     return `${label}: timestamp needs a date, a time and a UTC offset or Z (for example 2026-01-05T10:00:00Z).`;
+  if (
+    r.occurrence !== undefined &&
+    (source === "manual" || !Number.isSafeInteger(r.occurrence) || r.occurrence < 1)
+  )
+    return `${label}: invalid copy number for an identical fill.`;
+  if (
+    r.hashQuantity !== undefined &&
+    (source !== "sync" || !isFiniteNumber(r.hashQuantity) || r.hashQuantity <= r.quantity)
+  )
+    return `${label}: invalid reported quantity for a fill kept in part.`;
   const meta = r.importMetadata;
   const factsOk = (facts: NonNullable<ImportedExecution["reconstruction"]>) =>
     (facts.group === undefined ||
@@ -59,7 +68,7 @@ export const executionProblem = (row: unknown, source: ExecutionSource): string 
     (facts.preserveFee === undefined || typeof facts.preserveFee === "boolean");
   const metaOk =
     !meta ||
-    (source === "import" &&
+    ((source === "import" || source === "sync") &&
       typeof meta.id === "string" &&
       meta.id.length > 0 &&
       meta.id.length <= 2000 &&
@@ -142,12 +151,19 @@ export const insertExecutions = (
   const { skipped, skippedReasons } = partition;
   // Manual and API fills are stored as canonical UTC instants, so the same moment always
   // dedups to the same hash and sorts by time. The entry form already sends this form.
+  // A manual trade lists each leg once, so identical legs (say two profit
+  // targets filled at the same price in the same minute) are separate fills.
+  // Numbering them here, after the instants are canonical, keeps every leg;
+  // resubmitting the same form still deduplicates, because the copies number
+  // the same way again.
   const usable =
     source === "manual"
-      ? partition.usable.map((row) => ({
-          ...row,
-          executedAt: new Date(row.executedAt.trim()).toISOString(),
-        }))
+      ? numberIdenticalFills(
+          partition.usable.map((row) => ({
+            ...row,
+            executedAt: new Date(row.executedAt.trim()).toISOString(),
+          })),
+        )
       : partition.usable;
   requireValue(
     !usable.some((row) => row.ninjaTrader || row.importMetadata?.group?.startsWith("ninjatrader")),
@@ -278,14 +294,6 @@ export const insertExecutions = (
 export const deleteExecutionsForTrades = (accountId: string, executionIds: string[]): void => {
   if (executionIds.length === 0) return;
   db.transaction((tx) => {
-    const keysOf = () =>
-      tx
-        .select({ key: trades.key })
-        .from(trades)
-        .where(eq(trades.accountId, accountId))
-        .all()
-        .map((row) => row.key);
-    const before = keysOf();
     for (let i = 0; i < executionIds.length; i += 500)
       tx.delete(executions)
         .where(
@@ -296,8 +304,6 @@ export const deleteExecutionsForTrades = (accountId: string, executionIds: strin
         )
         .run();
     rebuildAccount(accountId);
-    const after = new Set(keysOf());
-    deleteTradeReferences(before.filter((key) => !after.has(key)));
   });
 };
 

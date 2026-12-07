@@ -8,8 +8,8 @@ as it is until you update.
 ## How it knows
 
 - **The published version** is the repository's latest GitHub release (drafts and
-  pre-releases never count): the checkout's `origin` when it is on GitHub, or
-  `JOURNAL_UPDATE_REPO` (`owner/name`), else `saurasanchezpablo/trade-journal`. Commits pushed
+  pre-releases never count): `JOURNAL_UPDATE_REPO` (`owner/name`) when set, or the checkout's
+  `origin` when it is on GitHub, else `TheOlympusCloud/trade-journal`. Commits pushed
   without a release show nothing. A repository without releases shows nothing.
 - **The running version** is the commit the server was built from: `JOURNAL_BUILD_COMMIT`
   when set (Docker images get it as a build argument, below), or else the commit checked out

@@ -10,7 +10,7 @@ import {
 } from "@/db";
 import { requireValue } from "./api";
 import { ibkrTransferTimeZone } from "./ibkr-sync-timezone";
-import { rebuildAccount } from "./rebuild";
+import { ANNOTATIONS, rebuildAccount } from "./rebuild";
 import { deleteTradeReferences, rekeyTradeReferences } from "./trade-references";
 
 const tradeKeysOf = (accountId: string): string[] =>
@@ -52,17 +52,6 @@ export function duplicateFillCount(fromId: string, toId: string): number {
     .get(toId, fromId) as { n: number };
   return row.n;
 }
-
-const ANNOTATIONS = [
-  "notes",
-  "tagsJson",
-  "mistakesJson",
-  "playbookId",
-  "rating",
-  "stopLoss",
-  "profitTarget",
-  "reviewedAt",
-] as const;
 
 /**
  * Move every fill of one account into another and rebuild the destination. Each moved trade

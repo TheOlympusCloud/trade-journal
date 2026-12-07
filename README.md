@@ -34,7 +34,7 @@ _Dashboard with generated demo data. All screenshots below use synthetic records
 > **Prefer not to self-host?** A free hosted journal is available inside [LuxAlgo](https://app.luxalgo.com), alongside [Vela](https://vela.luxalgo.com/chart), LuxAlgo's next-generation charting platform. Everything below is for running your own copy; this README describes the code in this checkout. See the [platform announcement](https://www.luxalgo.com/blog/luxalgo-charting-platform/) for hosted product context.
 
 ```bash
-git clone https://github.com/saurasanchezpablo/trade-journal
+git clone https://github.com/TheOlympusCloud/trade-journal
 cd trade-journal
 pnpm install --frozen-lockfile
 pnpm dev
@@ -155,6 +155,13 @@ IBKR broker sync and uploaded Flex XML statements use **Settings → General →
 Default import timezone** for Flex timestamps without an offset. Existing synced accounts with unknown or different
 timezone provenance require recovery into a separate account; see
 [IBKR timezone recovery](docs/importers.md#ibkr-broker-sync-and-timezone-recovery).
+
+Webull sync reads about a year of order history, and Binance futures sync the last three months. A
+synced fill that closes a position opened before that history is skipped, or kept only for the part
+the history covers, and the sync reports it, rather than showing a position that never existed.
+Webull options that expired while held close at 0 at the 4pm New York expiry. In Binance hedge mode,
+a long and a short held at once on one symbol stay separate trades. A Binance quarterly contract held
+to delivery stays open, because delivery leaves no fill.
 
 ## Screenshots
 
