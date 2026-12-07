@@ -76,6 +76,18 @@ describe("manually entered fills are exact instants", () => {
     expect(await again.json()).toMatchObject({ inserted: 0, duplicates: 1 });
   });
 
+  it("numbers identical legs after reading their times, so one moment written two ways is still two legs", async () => {
+    const response = await submit([
+      { ...leg("buy", "2026-01-05T10:00:00Z"), quantity: 2 },
+      leg("sell", "2026-01-05T11:00:00Z"),
+      leg("sell", "2026-01-05T12:00:00+01:00"),
+    ]);
+    expect(await response.json()).toMatchObject({ inserted: 3, duplicates: 0 });
+    expect(db.select().from(trades).all()).toEqual([
+      expect.objectContaining({ status: "win", openQuantity: 0 }),
+    ]);
+  });
+
   it("keeps the hash of fills the entry form sends unchanged", async () => {
     const form = leg("buy", new Date("2026-01-05T10:00:00Z").toISOString());
     await submit([form]);
