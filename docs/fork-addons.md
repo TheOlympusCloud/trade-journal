@@ -149,6 +149,13 @@ structure and re-apply the fix; each one has a test that fails without it.
   hand validation, manual fills stored as UTC instants, spreadsheet-safe CSV export,
   multipliers rebuilt only when changed. Tests: `account-data`, `api-validation`,
   `manual-fills`, `export-data`, `multipliers`, `trade-status`.
+- **Trade keys** (`server/rebuild.ts`, with `server/executions.ts`, `server/account-data.ts`
+  and the fork's `server/fill-corrections.ts`): when a rebuild gives a trade a new key (fills
+  earlier than its first one, from an import, a sync or a manual entry), `rebuildAccount`
+  moves its annotations and references to the trade now holding its fills instead of deleting
+  them, and removes the references of trades with no fills left. Corrections and fill deletes
+  use that instead of their own copies; `ANNOTATIONS` lives in `rebuild.ts`. On a conflict keep
+  upstream's rebuild and re-add the block after the upsert loop. Test: `trade-key-change`.
 - **Pages** (dashboard, trades, trade detail, notebook, playbooks, progress, import, login,
   settings, accounts, reports; `components/manual-trade-entry.tsx`,
   `import-reconciliation.tsx`, `prop-firm-*.tsx`, `report-market-estimates.tsx`,

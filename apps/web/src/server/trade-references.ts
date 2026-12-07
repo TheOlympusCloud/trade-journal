@@ -4,9 +4,10 @@ import { attachments, chartTradeLinks, db, notes, tradeExcursions, tradeRuleChec
 /**
  * Rows outside the trades table that point at a trade by its key: rule checks, chart plan
  * links, attached files, notebook anchors, saved market estimates and AI chats about the
- * trade. When a trade's key changes (an account transfer) they follow it; when a trade goes
- * away (deleted, or its account cleared) they go with it, so nothing is left pointing at a
- * trade that no longer exists. Call these inside the transaction that changes the trades.
+ * trade. When a trade's key changes (an account transfer, or a rebuild after fills earlier than
+ * its first one) they follow it; when a trade goes away (deleted, or its account cleared) they
+ * go with it, so nothing is left pointing at a trade that no longer exists. Call these inside
+ * the transaction that changes the trades.
  */
 
 /** Stay below SQLite's bind-parameter limit. */

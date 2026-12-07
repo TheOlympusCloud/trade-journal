@@ -10,7 +10,6 @@ import { rebuildAccount } from "./rebuild";
 import { getJournalDefaults } from "./settings";
 import { defaultFee } from "@/lib/journal-defaults";
 import { requireValue } from "./api";
-import { deleteTradeReferences } from "./trade-references";
 import { removedFillHashes } from "./fill-corrections";
 import { positionImportErrors } from "./position-import";
 
@@ -295,14 +294,6 @@ export const insertExecutions = (
 export const deleteExecutionsForTrades = (accountId: string, executionIds: string[]): void => {
   if (executionIds.length === 0) return;
   db.transaction((tx) => {
-    const keysOf = () =>
-      tx
-        .select({ key: trades.key })
-        .from(trades)
-        .where(eq(trades.accountId, accountId))
-        .all()
-        .map((row) => row.key);
-    const before = keysOf();
     for (let i = 0; i < executionIds.length; i += 500)
       tx.delete(executions)
         .where(
@@ -313,8 +304,6 @@ export const deleteExecutionsForTrades = (accountId: string, executionIds: strin
         )
         .run();
     rebuildAccount(accountId);
-    const after = new Set(keysOf());
-    deleteTradeReferences(before.filter((key) => !after.has(key)));
   });
 };
 

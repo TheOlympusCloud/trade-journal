@@ -164,11 +164,13 @@ Every source of fills ends in `insertExecutions`, then a rebuild of the account'
 7. **Rebuild** (`server/rebuild.ts`): loads every fill of the account, runs core
    `buildRoundTrips` (FIFO, LIFO or weighted average; global symbol multipliers), upserts each
    trade by its key `account|symbol|direction|openedAt[|import:group]` (plus `|1`, `|2`, … when
-   two cycles share that key) keeping annotation columns, and deletes trades whose key no longer
-   exists.
-8. **Corrections** (`server/fill-corrections.ts`): edit, add or remove a fill, rebuild, and move
-   annotations and references to the new trade key. Account transfers (`server/account-data.ts`)
-   do the same. Imports, sync and manual entry do not (see hotspots).
+   two cycles share that key) keeping annotation columns. A trade whose key changed (fills
+   earlier than its first one) continues as the trade now holding its fills: its annotations and
+   references (`server/trade-references.ts`) move there. A trade with no fills left is deleted
+   with its references.
+8. **Corrections** (`server/fill-corrections.ts`): edit, add or remove a fill and rebuild; the
+   correction log follows the new trade key. Account transfers (`server/account-data.ts`) move
+   annotations and references across accounts with their own code.
 
 Currencies are display-only (`server/currency-conversion.ts`); multipliers are one global
 `SYMBOL=n` map in settings, and changing it rebuilds every account.
@@ -341,12 +343,12 @@ resolve a conflict there, and the files each add-on owns. In short:
 
 Ordered by risk. Each was confirmed in the code at `fecc5fb`.
 
-1. **Annotations lost when an import re-keys a trade.** A trade's key includes its opening
-   time. When imported, synced or manual fills move a cycle's opening (earlier history imported
-   later), `rebuildAccount` deletes the old row with its notes, tags, mistakes, rating,
-   playbook and stops, and `insertExecutions` does not move rule checks, chart links,
-   attachments or note references. Corrections and transfers already carry them over with
-   their own code. Upstream behaviour, no test.
+1. **Fixed on 2026-12-07: annotations lost when an import re-keyed a trade.** A trade's key
+   includes its opening time. When imported, synced or manual fills moved a cycle's opening
+   (earlier history imported later), `rebuildAccount` deleted the old row with its notes, tags,
+   mistakes, rating, playbook and stops, and `insertExecutions` did not move rule checks, chart
+   links, attachments or note references. `rebuildAccount` now moves them to the new key for
+   every caller. Test: `trade-key-change.test.ts`.
 2. **Whole-account work on every write and read.** Each insert rebuilds every trade of the
    account; a multiplier change rebuilds all accounts. Reads decode every trade row and filter
    dates and symbols in JavaScript; `/api/calendar`, `/api/journal/[date]` and `/api/trades`
@@ -398,7 +400,7 @@ Ranked by value for effort. Effort: S under a day, M one to three days, L more.
 
 | #   | Opportunity                                                                                                                             | Kind        | Effort |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------ |
-| 1   | One annotation-preserving rebuild shared by import, sync, manual entry, transfers and corrections (hotspot 1); worth proposing upstream | Fix         | M      |
+| 1   | Done on 2026-12-07: one annotation-preserving rebuild for import, sync, manual entry and corrections (hotspot 1); propose upstream      | Fix         | M      |
 | 2   | Done on 2026-12-07: upstream's 15 commits merged (Binance futures and Webull sync, Hyperliquid import, partial-fill and importer fixes) | Feature     | M      |
 | 3   | Reliable gates: a timeout for the PDF export test, an exact Vela pin and a contract test that every patched Vela method exists          | Quality     | S      |
 | 4   | One shared `mountVela()` applying every fix, used by all six charts (fixes the backtest gap)                                            | Fix         | S–M    |

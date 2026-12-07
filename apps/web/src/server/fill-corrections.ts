@@ -5,7 +5,6 @@ import { requireValue } from "./api";
 import { executionProblem } from "./executions";
 import { executionHash, newId, nowIso } from "./ids";
 import { rebuildAccount } from "./rebuild";
-import { deleteTradeReferences, rekeyTradeReferences } from "./trade-references";
 import { getTradeByKey } from "./trades-query";
 
 /**
@@ -64,16 +63,6 @@ export interface FillCorrection {
 
 export const MAX_FILLS = 500;
 const FIELDS = ["symbol", "side", "quantity", "price", "fee", "executedAt"] as const;
-const ANNOTATIONS = [
-  "notes",
-  "tagsJson",
-  "mistakesJson",
-  "playbookId",
-  "rating",
-  "stopLoss",
-  "profitTarget",
-  "reviewedAt",
-] as const;
 
 const valuesOf = (row: typeof executions.$inferSelect): FillValues => ({
   symbol: row.symbol,
@@ -180,8 +169,6 @@ export function correctTradeFills(
         .get();
       return Boolean(other && other.id !== exceptId);
     };
-    const before = tx.select().from(trades).where(eq(trades.accountId, accountId)).all();
-
     for (const fill of removed) {
       tx.delete(executions).where(eq(executions.id, fill.id)).run();
       // An imported or synced fill would come back with the next import of the same file.
@@ -282,9 +269,9 @@ export function correctTradeFills(
       log.run(newId(), accountId, tradeKey, id, "add", null, JSON.stringify(values), at);
     }
 
-    rebuildAccount(accountId);
-
-    // Each trade that lost its key continues as the trade now holding its fills.
+    // Each trade that lost its key continues, with its annotations, as the trade now
+    // holding its fills.
+    const { moved } = rebuildAccount(accountId);
     const after = tx
       .select({ key: trades.key, executionIdsJson: trades.executionIdsJson })
       .from(trades)
@@ -294,35 +281,6 @@ export function correctTradeFills(
     const keyOfFill = new Map<string, string>();
     for (const row of after)
       for (const id of JSON.parse(row.executionIdsJson) as string[]) keyOfFill.set(id, row.key);
-    const moved = new Map<string, string>();
-    const gone: string[] = [];
-    for (const old of before) {
-      if (keys.has(old.key)) continue;
-      const ids = JSON.parse(old.executionIdsJson) as string[];
-      const next = ids.map((id) => keyOfFill.get(id)).find((key) => key !== undefined);
-      if (!next) {
-        gone.push(old.key);
-        continue;
-      }
-      moved.set(old.key, next);
-      // A trade made by the correction takes the annotations whole (its stops would
-      // otherwise be the journal's defaults); one that already existed, merged with it,
-      // keeps its own and gains only what it had not set.
-      const target = tx.select().from(trades).where(eq(trades.key, next)).get();
-      const created = !before.some((row) => row.key === next);
-      const annotations: Partial<typeof trades.$inferInsert> = {};
-      for (const field of ANNOTATIONS)
-        if (
-          old[field] !== null &&
-          old[field] !== "" &&
-          (created || target?.[field] === null || target?.[field] === "")
-        )
-          Object.assign(annotations, { [field]: old[field] });
-      if (Object.keys(annotations).length)
-        tx.update(trades).set(annotations).where(eq(trades.key, next)).run();
-    }
-    rekeyTradeReferences(moved);
-    deleteTradeReferences(gone);
     for (const [from, to] of moved)
       sql.prepare("UPDATE fill_corrections SET trade_key = ? WHERE trade_key = ?").run(to, from);
 
