@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMarketTransport, marketTransport } from "../src/server/market-data/transport";
 import { MVRV_BANDS_FROM, mvrvBandHistory } from "../src/server/btc-metrics";
-import { step125 } from "../src/lib/log-axis";
+import { monthsBefore, step125 } from "../src/lib/btc-metrics";
 
 const API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
 const row = (day: string, price?: string, mvrv?: string) => ({
@@ -52,9 +52,13 @@ describe("MVRV pricing bands from Coin Metrics", () => {
       [Date.UTC(2011, 0, 2), 0.25],
       [Date.UTC(2011, 0, 3), 0.25],
     ]);
-    const last = history.days.at(-1)!;
-    expect(last.mean).toBe(2);
-    expect(last.bands[2]).toBe(0.5);
+    // Mean MVRV 2 by the third day, priced at a realized price of 0.25; only what the chart draws.
+    expect(history.days.at(-1)).toEqual({
+      time: Date.UTC(2011, 0, 3),
+      price: 0.5,
+      realizedPrice: 0.25,
+      bands: [expect.any(Number), expect.any(Number), 0.5, expect.any(Number), expect.any(Number)],
+    });
   });
 
   it("are served from the cache on the next request", async () => {
@@ -92,5 +96,25 @@ describe("the log price axis", () => {
     expect(step125(0.3, true)).toBe(0.5);
     expect(step125(0.0859, false)).toBe(0.05);
     expect(step125(0, false)).toBe(0);
+  });
+});
+
+it("sends prices to 7 significant digits", async () => {
+  pages = { first: { data: [row("2026-12-07", "47682.1211546406", "0.923135326722314214")] } };
+  const [day] = (await mvrvBandHistory()).days;
+  expect(day!.price).toBe(47682.12);
+  expect(day!.realizedPrice).toBe(51652.36);
+});
+
+describe("the range presets", () => {
+  const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
+
+  it("go back whole months, ending on the last day of a shorter month", () => {
+    expect(monthsBefore(day(2026, 12, 7), 1)).toBe(day(2026, 11, 7));
+    expect(monthsBefore(day(2026, 3, 31), 1)).toBe(day(2026, 2, 28));
+    expect(monthsBefore(day(2024, 3, 31), 1)).toBe(day(2024, 2, 29));
+    expect(monthsBefore(day(2024, 2, 29), 12)).toBe(day(2023, 2, 28));
+    expect(monthsBefore(day(2026, 5, 31), 6)).toBe(day(2025, 11, 30));
+    expect(monthsBefore(day(2026, 1, 15), 48)).toBe(day(2022, 1, 15));
   });
 });

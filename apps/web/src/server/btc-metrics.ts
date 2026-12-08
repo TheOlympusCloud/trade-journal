@@ -20,8 +20,11 @@ export const MVRV_BANDS_FROM = "2011-01-01";
 export interface MvrvBandsResponse {
   source: string;
   from: string;
-  days: MvrvBandDay[];
+  /** What the chart draws, to 7 significant digits (the reply is about half the size). */
+  days: Pick<MvrvBandDay, "time" | "price" | "realizedPrice" | "bands">[];
 }
+
+const round = (value: number) => Number(value.toPrecision(7));
 
 /**
  * Daily values of Bitcoin metrics from Coin Metrics, from a UTC day on, following the API's
@@ -69,5 +72,14 @@ export async function mvrvBandHistory(signal?: AbortSignal): Promise<MvrvBandsRe
     rows.map(({ time, values }) => ({ time, price: values.PriceUSD!, mvrv: values.CapMVRVCur! })),
   );
   if (!days.length) throw new MarketDataError("Coin Metrics returned no MVRV history.");
-  return { source: "Coin Metrics", from: MVRV_BANDS_FROM, days };
+  return {
+    source: "Coin Metrics",
+    from: MVRV_BANDS_FROM,
+    days: days.map((day) => ({
+      time: day.time,
+      price: round(day.price),
+      realizedPrice: round(day.realizedPrice),
+      bands: day.bands.map(round),
+    })),
+  };
 }

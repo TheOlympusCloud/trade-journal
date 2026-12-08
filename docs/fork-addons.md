@@ -243,7 +243,7 @@ structure and re-apply the fix; each one has a test that fails without it.
   `fapi.binance.com` entry in `HOST_LIMITS` (`server/market-data/transport.ts`).
 - BTC metrics (docs/btc-metrics.md): `packages/core/src/mvrv-bands.ts`, `server/btc-metrics.ts`,
   `app/api/btc-metrics/**`, `app/btc-metrics/page.tsx`, `components/btc-metrics/*`,
-  `lib/log-axis.ts`, `lib/i18n/btc-metrics.ts`, tests `mvrv-bands` and `btc-metrics`. It plugs into
+  `lib/btc-metrics.ts`, `lib/i18n/btc-metrics.ts`, tests `mvrv-bands` and `btc-metrics`. It plugs into
   upstream files only through `export * from "./mvrv-bands"` in `packages/core/src/index.ts` and a
   `NAV` entry in `components/shell.tsx`.
 - AI coaching (docs/ai-coaching.md): `packages/core/src/behaviour.ts`; `lib/{lesson-tracking,trade-context,goals,plan-draft,note-search,trade-snapshot}.ts`;

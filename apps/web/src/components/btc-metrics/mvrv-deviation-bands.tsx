@@ -1,12 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as echarts from "echarts/core";
 import { DataZoomComponent, LegendComponent } from "echarts/components";
 import type { EChartsOption } from "echarts";
 import type { MvrvBandsResponse } from "@/server/btc-metrics";
 import { useApi } from "@/lib/use-api";
-import { step125 } from "@/lib/log-axis";
+import { monthsBefore, step125 } from "@/lib/btc-metrics";
 import { EChart } from "@/components/charts/echart";
 import { useVizTokens, type VizTokens } from "@/components/charts/tokens";
 import { useI18n } from "@/components/i18n";
@@ -51,9 +51,16 @@ export function MvrvDeviationBands() {
   const tokens = useVizTokens();
   const { data, error } = useApi<MvrvBandsResponse>("/api/btc-metrics/mvrv-bands");
   const box = useRef<HTMLDivElement>(null);
-  // Scale and range change the drawn chart in place, so the zoom and hidden series stay put;
-  // the ref keeps them when the option is rebuilt (a theme change).
-  const view = useRef<{ scale: Scale; from: number | null }>({ scale: "log", from: null });
+  // What the drawn chart shows, kept for when the option is rebuilt (a theme or language
+  // change): the scale, the zoom window (percent of the history, from the chart's own zoom
+  // events) and the lines hidden in the legend, by position.
+  const view = useRef<{ scale: Scale; zoom: { start: number; end: number }; hidden: number[] }>({
+    scale: "log",
+    zoom: { start: 0, end: 100 },
+    hidden: [],
+  });
+  // Set while a range button moves the chart, so its own zoom event keeps the button pressed.
+  const presetting = useRef(false);
   const [scale, setScale] = useState<Scale>("log");
   const [range, setRange] = useState("All");
   const days = data?.days;
@@ -105,9 +112,10 @@ export function MvrvDeviationBands() {
         pick: (i: number) => days[i]!.realizedPrice,
       },
     ];
-    const window = { startValue: view.current.from ?? days[0]!.time, endValue: days.at(-1)!.time };
+    const { zoom, hidden } = view.current;
     return {
       legend: {
+        selected: Object.fromEntries(lines.map((line, i) => [line.name, !hidden.includes(i)])),
         top: 0,
         left: 0,
         icon: "circle",
@@ -143,10 +151,10 @@ export function MvrvDeviationBands() {
       },
       yAxis: priceAxis(view.current.scale, tokens),
       dataZoom: [
-        { type: "inside", ...window },
+        { type: "inside", ...zoom },
         {
           type: "slider",
-          ...window,
+          ...zoom,
           height: 24,
           bottom: 8,
           borderColor: tokens.border,
@@ -178,17 +186,51 @@ export function MvrvDeviationBands() {
   };
   const showRange = (label: string, months: number) => {
     if (!days?.length) return;
-    const end = days.at(-1)!.time;
-    const start = new Date(end);
-    start.setUTCMonth(start.getUTCMonth() - months);
-    view.current.from = months ? start.getTime() : null;
+    const first = days[0]!.time,
+      last = days.at(-1)!.time;
+    const from = months ? Math.max(first, monthsBefore(last, months)) : first;
+    view.current.zoom = { start: ((from - first) / (last - first || 1)) * 100, end: 100 };
     setRange(label);
-    chart()?.dispatchAction({
-      type: "dataZoom",
-      startValue: view.current.from ?? days[0]!.time,
-      endValue: end,
-    });
+    presetting.current = true;
+    try {
+      chart()?.dispatchAction({ type: "dataZoom", ...view.current.zoom });
+    } finally {
+      presetting.current = false;
+    }
   };
+
+  // The chart reports every zoom (wheel, drag, slider) and legend click: canvas events never
+  // reach the page, so listen on the chart once it exists (it starts a frame after mounting).
+  useEffect(() => {
+    if (!option) return;
+    let frame = 0;
+    let instance: ReturnType<typeof chart>;
+    const zoomed = () => {
+      const [zoom] = (instance?.getOption().dataZoom ?? []) as { start: number; end: number }[];
+      if (zoom) view.current.zoom = { start: zoom.start, end: zoom.end };
+      if (!presetting.current) setRange("");
+    };
+    const legend = (event: unknown) => {
+      const selected = (event as { selected: Record<string, boolean> }).selected;
+      const series = (instance?.getOption().series ?? []) as { name: string }[];
+      view.current.hidden = series.flatMap((s, i) => (selected[s.name] === false ? [i] : []));
+    };
+    const attach = () => {
+      instance = chart();
+      if (!instance) {
+        frame = requestAnimationFrame(attach);
+        return;
+      }
+      instance.on("datazoom", zoomed);
+      instance.on("legendselectchanged", legend);
+    };
+    attach();
+    return () => {
+      cancelAnimationFrame(frame);
+      instance?.off("datazoom", zoomed);
+      instance?.off("legendselectchanged", legend);
+    };
+  }, [option]);
 
   const latest = days?.at(-1);
   return (
@@ -238,9 +280,6 @@ export function MvrvDeviationBands() {
             aria-label={t(
               "Bitcoin price, Realized Price and the five MVRV deviation bands over time",
             )}
-            // Zooming with the wheel or dragging the plot or slider leaves the preset range.
-            onWheel={() => setRange("")}
-            onPointerMove={(event) => event.buttons && setRange("")}
           >
             <EChart option={option} height={HEIGHT} />
           </div>
