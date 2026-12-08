@@ -334,7 +334,7 @@ export function YtdRoi() {
         )}
         <p className="max-w-3xl text-sm text-muted-foreground">
           {t(
-            "Each year's price over its price on 1 January, on one calendar: 1 is flat for the year, 0.5 down 50%, 2 up 100% (2010 counts from its first price, on 18 July). The average is the geometric mean of the years shown before the current one, and the standard deviation bands multiply it by e to the ± k standard deviations of their log ROI. Click a year in the legend to hide it; Invert shows only the hidden ones. Daily data from {source}.",
+            "Each year's price over its price on 1 January, on one calendar: 1 is flat for the year, 0.5 down 50%, 2 up 100% (2010 counts from its first price, on 18 July). The average is the geometric mean of the years shown before the current one (leaving out 2010, which starts in July, and 29 February), and the standard deviation bands multiply it by e to the ± k standard deviations of their log ROI. Click a year in the legend to hide it; Invert shows only the hidden ones. Daily data from {source}.",
             { source: data?.source ?? "Coin Metrics" },
           )}
         </p>
