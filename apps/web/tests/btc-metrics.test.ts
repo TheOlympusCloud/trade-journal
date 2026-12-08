@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMarketTransport, marketTransport } from "../src/server/market-data/transport";
-import { HISTORY_FROM, mvrvBandHistory, ytdRoiHistory } from "../src/server/btc-metrics";
+import {
+  HISTORY_FROM,
+  fearGreedHistory,
+  mvrvBandHistory,
+  ytdRoiHistory,
+} from "../src/server/btc-metrics";
 import { logTicks, monthsBefore, step125 } from "../src/lib/btc-metrics";
 
 const API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
@@ -21,7 +26,10 @@ beforeEach(() => {
     vi.fn(async (input: string) => {
       const url = new URL(input);
       calls.push(url);
-      const page = pages[url.searchParams.get("next_page_token") ?? "first"];
+      const page =
+        url.host === "api.alternative.me"
+          ? pages.fng
+          : pages[url.searchParams.get("next_page_token") ?? "first"];
       return page ? Response.json(page) : new Response("missing", { status: 404 });
     }),
   );
@@ -125,6 +133,50 @@ describe("BTC Year-To-Date ROI", () => {
         ],
       },
     ]);
+  });
+});
+
+describe("BTC price by the Fear & Greed Index", () => {
+  const reading = (day: string, value: unknown, label = "Fear") => ({
+    value,
+    value_classification: label,
+    timestamp: String(Date.parse(`${day}T00:00:00Z`) / 1000),
+  });
+
+  it("puts each day's reading beside that day's price, and keeps the newest reading", async () => {
+    pages = {
+      first: {
+        data: [
+          row("2018-01-31", "10000"),
+          row("2018-02-01", "9000"),
+          row("2018-02-02", "8500"),
+          row("2018-02-03", "9100"),
+        ],
+      },
+      fng: {
+        data: [
+          reading("2018-02-04", "7", "Extreme Fear"),
+          reading("2018-02-03", "101"),
+          reading("2018-02-02", "15", "Extreme Fear"),
+          reading("2018-02-01", "30"),
+        ],
+      },
+    };
+    const { latest, days } = await fearGreedHistory();
+    expect(latest).toEqual({ time: Date.UTC(2018, 1, 4), value: 7, label: "Extreme Fear" });
+    // No reading before 2018-02-01, and 101 is not a reading: both days are left out.
+    expect(days).toEqual([
+      { time: Date.UTC(2018, 1, 1), price: 9000, value: 30, label: "Fear" },
+      { time: Date.UTC(2018, 1, 2), price: 8500, value: 15, label: "Extreme Fear" },
+    ]);
+  });
+
+  it("reports an index with no readings", async () => {
+    pages = {
+      first: { data: [row("2018-02-01", "9000")] },
+      fng: { data: [reading("2018-02-01", "x")] },
+    };
+    await expect(fearGreedHistory()).rejects.toThrow("no readings");
   });
 });
 

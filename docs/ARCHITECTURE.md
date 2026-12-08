@@ -82,7 +82,7 @@ Paths below are relative to `apps/web/src` unless they start with `packages/`.
 | Area                      | Where                                                                                                                        | Docs                                          |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | Pages                     | `app/**/page.tsx`: 26 of 27 are client components that fetch through `lib/use-api.ts`                                        |                                               |
-| API                       | `app/api/**/route.ts` (114 route files), every one wrapped by `handler()` in `server/api.ts`                                 |                                               |
+| API                       | `app/api/**/route.ts` (115 route files), every one wrapped by `handler()` in `server/api.ts`                                 |                                               |
 | Storage                   | `db/schema.ts`, `db/bootstrap.ts` (schema and `migrate()`), `db/index.ts` (connection), lazy add-on stores in `server/**`    | `README.md`                                   |
 | Import and sync           | `app/import`, `app/api/import`, `packages/importers`, `server/{executions,rebuild,sync,broker-trades}.ts`                    | `importers.md`, `trade-corrections.md`        |
 | Analytics                 | `packages/core` (round trips, metrics, equity, aggregates, Edge Score), `server/trades-query.ts`, `app/api/stats`            | `edge-score.md`, `performance-trends.md`      |
@@ -96,7 +96,7 @@ Paths below are relative to `apps/web/src` unless they start with `packages/`.
 | External analysis         | `server/external-analysis/*`, `lib/youtube.ts`, `app/external`                                                               | `external-analysis.md`                        |
 | Video intelligence (beta) | `packages/core/src/claims.ts`, `server/video-intelligence/*`, `app/video-intelligence`                                       | `video-intelligence.md`                       |
 | Strategy research (beta)  | `packages/core/src/research/*`, `server/strategy-research/*`, `app/research`                                                 | `strategy-research.md`, `trading/`            |
-| BTC metrics               | `packages/core/src/{mvrv-bands,ytd-roi}.ts`, `server/btc-metrics.ts`, `app/btc-metrics`                                      | `btc-metrics.md`                              |
+| BTC metrics               | `packages/core/src/{mvrv-bands,ytd-roi,fear-greed}.ts`, `server/btc-metrics.ts`, `app/btc-metrics`                           | `btc-metrics.md`                              |
 | Prop firms                | `lib/prop-firms.ts`, `server/prop-firms.ts`, `components/prop-firm-*.tsx`                                                    | `prop-firms.md`                               |
 | Auth                      | `middleware.ts`, `server/auth.ts`, `server/oidc/*`, `app/login`                                                              | `authentication.md`                           |
 | Languages                 | `lib/i18n.ts`, `lib/i18n/*` (Spanish), `components/i18n.tsx`                                                                 | `i18n.md`                                     |

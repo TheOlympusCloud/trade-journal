@@ -1,6 +1,7 @@
 import {
   mvrvDeviationBands,
   yearToDateRoi,
+  type FearGreedDay,
   type MvrvBandDay,
   type YtdRoiYear,
 } from "@luxalgo/journal-core";
@@ -29,6 +30,17 @@ export interface MvrvBandsResponse {
   from: string;
   /** What the chart draws, to 7 significant digits (the reply is about half the size). */
   days: Pick<MvrvBandDay, "time" | "price" | "realizedPrice" | "bands">[];
+}
+
+/** alternative.me's Crypto Fear & Greed Index: free, keyless, daily since 2018-02-01. */
+const FEAR_GREED = "https://api.alternative.me/fng/?limit=0&format=json";
+const DAY = 86_400_000;
+
+export interface FearGreedResponse {
+  source: string;
+  /** The index's newest reading, which can be a day ahead of the newest price. */
+  latest: { time: number; value: number; label: string };
+  days: (FearGreedDay & { label: string })[];
 }
 
 export interface YtdRoiResponse {
@@ -112,5 +124,36 @@ export async function ytdRoiHistory(signal?: AbortSignal): Promise<YtdRoiRespons
       year,
       points: points.map(({ at, roi }) => ({ at, roi: round(roi) })),
     })),
+  };
+}
+
+/**
+ * Bitcoin's daily price beside that day's Fear & Greed Index reading. Readings that are not a
+ * whole number from 0 to 100 are left out rather than drawn.
+ */
+export async function fearGreedHistory(signal?: AbortSignal): Promise<FearGreedResponse> {
+  const [body, prices] = await Promise.all([
+    readJson(FEAR_GREED, {}, signal, { ttlMs: TTL_MS, timeoutMs: 60_000 }),
+    btcDaily(signal),
+  ]);
+  const index = new Map<number, { value: number; label: string }>();
+  for (const item of array(record(body).data)) {
+    const row = record(item);
+    const time = Math.floor((number(row.timestamp) * 1000) / DAY) * DAY;
+    const value = number(row.value);
+    if (!Number.isSafeInteger(time) || !Number.isInteger(value) || value < 0 || value > 100)
+      continue;
+    index.set(time, { value, label: String(row.value_classification ?? "").slice(0, 32) });
+  }
+  if (!index.size) throw new MarketDataError("The Fear & Greed Index returned no readings.");
+  const newest = Math.max(...index.keys());
+  return {
+    source: "alternative.me and Coin Metrics",
+    latest: { time: newest, ...index.get(newest)! },
+    days: prices.flatMap(({ time, values }) => {
+      const reading = index.get(time);
+      const price = values.PriceUSD!;
+      return reading && price > 0 ? [{ time, price: round(price), ...reading }] : [];
+    }),
   };
 }
