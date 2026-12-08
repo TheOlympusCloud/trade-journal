@@ -171,12 +171,19 @@ describe("BTC price by the Fear & Greed Index", () => {
     ]);
   });
 
-  it("reports an index with no readings", async () => {
+  it("reports an index with no readings, or none beside a price", async () => {
     pages = {
       first: { data: [row("2018-02-01", "9000")] },
       fng: { data: [reading("2018-02-01", "x")] },
     };
     await expect(fearGreedHistory()).rejects.toThrow("no readings");
+    // Readings, but none on a day with a price: an error, not an empty chart.
+    marketTransport.clear();
+    pages = {
+      first: { data: [row("2018-02-01", "9000")] },
+      fng: { data: [reading("2019-01-01", "50")] },
+    };
+    await expect(fearGreedHistory()).rejects.toThrow("No Fear & Greed reading falls on a day");
   });
 });
 

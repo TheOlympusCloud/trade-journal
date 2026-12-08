@@ -77,10 +77,16 @@ describe("the average year", () => {
           { at: at(6, 1), roi: 0.5 },
         ],
       },
-      { year: 2023, points: [{ at: at(12, 31), roi: 3 }] },
+      {
+        year: 2023,
+        points: [
+          { at: at(1, 1), roi: 1 },
+          { at: at(12, 31), roi: 3 },
+        ],
+      },
     ]);
     expect(average).toEqual([
-      { at: at(1, 1), mean: 1, sd: 0, years: 2 },
+      { at: at(1, 1), mean: 1, sd: 0, years: 3 },
       { at: at(6, 1), mean: 1, sd: expect.closeTo(Math.LN2, 12), years: 2 },
       { at: at(12, 31), mean: expect.closeTo(3, 12), sd: 0, years: 1 },
     ]);
@@ -88,5 +94,24 @@ describe("the average year", () => {
     const { mean, sd } = average[1]!;
     expect(mean * Math.exp(sd)).toBeCloseTo(2, 12);
     expect(mean * Math.exp(-sd)).toBeCloseTo(0.5, 12);
+  });
+
+  it("stands on the same years every day: no 29 February, no year starting after 1 January", () => {
+    const years = yearToDateRoi([
+      { time: day(2010, 7, 18), price: 1 },
+      { time: day(2010, 12, 31), price: 5 },
+      { time: day(2023, 1, 1), price: 1 },
+      { time: day(2023, 2, 28), price: 1 },
+      { time: day(2023, 3, 1), price: 1 },
+      { time: day(2024, 1, 1), price: 1 },
+      { time: day(2024, 2, 28), price: 2 },
+      { time: day(2024, 2, 29), price: 2 },
+      { time: day(2024, 3, 1), price: 2 },
+    ]);
+    expect(ytdRoiAverage(years).map((d) => [d.at, d.years])).toEqual([
+      [at(1, 1), 2],
+      [at(2, 28), 2],
+      [at(3, 1), 2],
+    ]);
   });
 });

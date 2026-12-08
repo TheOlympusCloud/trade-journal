@@ -36,15 +36,21 @@ export function yearToDateRoi(days: readonly { time: number; price: number }[]):
   return years;
 }
 
+const JANUARY_1 = Date.UTC(2000, 0, 1);
+const FEBRUARY_29 = Date.UTC(2000, 1, 29);
+
 /**
  * The average year: per calendar day, the geometric mean ROI of the given years and the
  * standard deviation of their log ROI. Log space keeps a band around the mean positive and
- * symmetric on a log axis, and stops one 100× year from dragging the average up.
+ * symmetric on a log axis, and stops one 100× year from dragging the average up. So that every
+ * day stands on the same years, 29 February (leap years only) and years whose history starts
+ * after 1 January are left out.
  */
 export function ytdRoiAverage(years: readonly YtdRoiYear[]): YtdRoiAverageDay[] {
   const logs = new Map<number, number[]>();
-  for (const { points } of years)
-    for (const { at, roi } of points) logs.set(at, [...(logs.get(at) ?? []), Math.log(roi)]);
+  for (const { points } of years.filter((y) => y.points[0]?.at === JANUARY_1))
+    for (const { at, roi } of points)
+      if (at !== FEBRUARY_29) logs.set(at, [...(logs.get(at) ?? []), Math.log(roi)]);
   return [...logs]
     .sort(([a], [b]) => a - b)
     .map(([at, values]) => {

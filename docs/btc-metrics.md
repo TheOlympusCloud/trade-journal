@@ -51,7 +51,9 @@ its end. "Latest value" is the current year's last ROI.
 - **Start year** chooses the first year drawn (2010 by default, as on Into The Cryptoverse).
 - **Add average** draws the average of the years shown before the current one: the geometric
   mean of their ROI for each calendar day. A plain average would follow the 2011 and 2013 runs
-  (about 100×) and could not be drawn below zero on a log axis.
+  (about 100×) and could not be drawn below zero on a log axis. 29 February and a year whose
+  history starts after 1 January (2010) are left out of it, so every day of the average stands on
+  the same years.
 - **Standard deviation** adds bands at the average × e^(±k·σ), σ being the standard deviation of
   those years' log ROI, k the **SD multiplier**.
 - **Linear** or **Logarithmic** sets the ROI scale; the log axis labels round values (0.3, 0.4 …

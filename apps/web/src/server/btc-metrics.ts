@@ -147,13 +147,16 @@ export async function fearGreedHistory(signal?: AbortSignal): Promise<FearGreedR
   }
   if (!index.size) throw new MarketDataError("The Fear & Greed Index returned no readings.");
   const newest = Math.max(...index.keys());
+  const days = prices.flatMap(({ time, values }) => {
+    const reading = index.get(time);
+    const price = values.PriceUSD!;
+    return reading && price > 0 ? [{ time, price: round(price), ...reading }] : [];
+  });
+  if (!days.length)
+    throw new MarketDataError("No Fear & Greed reading falls on a day with a Bitcoin price.");
   return {
     source: "alternative.me and Coin Metrics",
     latest: { time: newest, ...index.get(newest)! },
-    days: prices.flatMap(({ time, values }) => {
-      const reading = index.get(time);
-      const price = values.PriceUSD!;
-      return reading && price > 0 ? [{ time, price: round(price), ...reading }] : [];
-    }),
+    days,
   };
 }

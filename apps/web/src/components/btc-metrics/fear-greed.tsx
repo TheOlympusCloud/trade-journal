@@ -126,8 +126,9 @@ export function FearGreed() {
       grid:
         panes.length === 2
           ? [
-              { left: 8, right: 16, top: 36, height: "56%" },
-              { left: 8, right: 16, top: "72%", bottom: 56 },
+              // A fixed label margin outside both plots, so a date sits at the same x in each.
+              { left: 56, right: 16, top: 36, height: "56%", outerBoundsMode: "none" as const },
+              { left: 56, right: 16, top: "72%", bottom: 56, outerBoundsMode: "none" as const },
             ]
           : [{ left: 8, right: 16, top: 36, bottom: 56 }],
       xAxis: panes.map((_, i) => ({
@@ -218,8 +219,12 @@ export function FearGreed() {
       const [zoom] = (chart.getOption().dataZoom ?? []) as { start: number; end: number }[];
       if (zoom) kept.current.zoom = { start: zoom.start, end: zoom.end };
     },
-    datarangeselected: (_, event) => {
-      kept.current.hidden = (event as { selected: Record<string, boolean> }).selected;
+    datarangeselected: (chart, event) => {
+      const selected = (event as { selected: Record<string, boolean> }).selected;
+      kept.current.hidden = selected;
+      // Only the price pane's legend is shown: the index pane's line follows its buckets.
+      const count = ((chart.getOption().visualMap ?? []) as unknown[]).length;
+      chart.setOption({ visualMap: Array.from({ length: count }, () => ({ selected })) });
     },
   });
 
