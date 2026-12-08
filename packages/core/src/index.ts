@@ -14,3 +14,4 @@ export * from "./claims";
 export * as research from "./research";
 export * from "./indicators";
 export * from "./mvrv-bands";
+export * from "./ytd-roi";

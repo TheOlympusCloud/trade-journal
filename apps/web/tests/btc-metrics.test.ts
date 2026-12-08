@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMarketTransport, marketTransport } from "../src/server/market-data/transport";
-import { MVRV_BANDS_FROM, mvrvBandHistory } from "../src/server/btc-metrics";
-import { monthsBefore, step125 } from "../src/lib/btc-metrics";
+import { HISTORY_FROM, mvrvBandHistory, ytdRoiHistory } from "../src/server/btc-metrics";
+import { logTicks, monthsBefore, step125 } from "../src/lib/btc-metrics";
 
 const API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
 const row = (day: string, price?: string, mvrv?: string) => ({
@@ -35,13 +35,18 @@ describe("MVRV pricing bands from Coin Metrics", () => {
   it("follow every page, derive realized price as price / MVRV, and start at the stats date", async () => {
     pages = {
       first: {
-        data: [row("2011-01-01", "0.75", "3"), row("2011-01-02", "0.25", "1")],
+        data: [
+          // 2010 is in the shared history but outside the bands' statistics.
+          row("2010-12-31", "0.3", "100"),
+          row("2011-01-01", "0.75", "3"),
+          row("2011-01-02", "0.25", "1"),
+        ],
         next_page_url: `${API}?assets=btc&next_page_token=two`,
       },
       two: { data: [row("2011-01-03", "0.5", "2"), row("2011-01-04", "0.5")] },
     };
     const history = await mvrvBandHistory();
-    expect(calls[0]!.searchParams.get("start_time")).toBe(MVRV_BANDS_FROM);
+    expect(calls[0]!.searchParams.get("start_time")).toBe(HISTORY_FROM);
     expect(calls[0]!.searchParams.get("metrics")).toBe("PriceUSD,CapMVRVCur");
     expect(calls[0]!.searchParams.get("frequency")).toBe("1d");
     expect(calls).toHaveLength(2);
@@ -88,6 +93,41 @@ describe("MVRV pricing bands from Coin Metrics", () => {
   });
 });
 
+describe("BTC Year-To-Date ROI", () => {
+  it("shares the bands' request and measures each year from its first price", async () => {
+    pages = {
+      first: {
+        data: [
+          row("2010-07-18", "0.05", "146"),
+          row("2010-12-31", "0.3"),
+          row("2011-01-01", "0.3", "3"),
+          row("2011-06-08", "30", "7"),
+        ],
+      },
+    };
+    await mvrvBandHistory();
+    const { source, years } = await ytdRoiHistory();
+    expect(calls).toHaveLength(1);
+    expect(source).toBe("Coin Metrics");
+    expect(years).toEqual([
+      {
+        year: 2010,
+        points: [
+          { at: Date.UTC(2000, 6, 18), roi: 1 },
+          { at: Date.UTC(2000, 11, 31), roi: 6 },
+        ],
+      },
+      {
+        year: 2011,
+        points: [
+          { at: Date.UTC(2000, 0, 1), roi: 1 },
+          { at: Date.UTC(2000, 5, 8), roi: 100 },
+        ],
+      },
+    ]);
+  });
+});
+
 describe("the log price axis", () => {
   it("ends on round 1-2-5 values just past the visible prices", () => {
     expect(step125(166_000, true)).toBe(200_000);
@@ -104,6 +144,14 @@ it("sends prices to 7 significant digits", async () => {
   const [day] = (await mvrvBandHistory()).days;
   expect(day!.price).toBe(47682.12);
   expect(day!.realizedPrice).toBe(51652.36);
+});
+
+describe("log axis labels", () => {
+  it("label 1 to 9 of each power of ten in a short range, and 1, 2 and 5 in a long one", () => {
+    expect(logTicks(0.25, 1.2)).toEqual([0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+    expect(logTicks(0.2, 120)).toEqual([0.2, 0.5, 1, 2, 5, 10, 20, 50, 100]);
+    expect(logTicks(0, 1)).toEqual([]);
+  });
 });
 
 describe("the range presets", () => {

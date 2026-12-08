@@ -14,3 +14,19 @@ export const monthsBefore = (time: number, months: number) => {
   const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   return Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay));
 };
+
+/**
+ * Label values for a log axis from `min` to `max` (ECharts' own log ticks are only powers of
+ * ten): 1 to 9 of each power of ten when the range spans under two of them, else 1, 2 and 5.
+ */
+export const logTicks = (min: number, max: number) => {
+  if (!(min > 0) || !(max >= min)) return [];
+  const steps = max / min < 100 ? [1, 2, 3, 4, 5, 6, 7, 8, 9] : [1, 2, 5];
+  const ticks: number[] = [];
+  for (let power = Math.floor(Math.log10(min)); 10 ** power <= max; power += 1)
+    for (const step of steps) {
+      const value = Number((step * 10 ** power).toPrecision(12));
+      if (value >= min && value <= max) ticks.push(value);
+    }
+  return ticks;
+};

@@ -1,4 +1,9 @@
-import { mvrvDeviationBands, type MvrvBandDay } from "@luxalgo/journal-core";
+import {
+  mvrvDeviationBands,
+  yearToDateRoi,
+  type MvrvBandDay,
+  type YtdRoiYear,
+} from "@luxalgo/journal-core";
 import { MarketDataError } from "./market-data/provider";
 import { array, number, readJson, record } from "./market-data/http";
 
@@ -16,6 +21,8 @@ const TTL_MS = 6 * 3_600_000;
  * at February 2023 this start gives mean 1.81 and σ 0.90, Glassnode published 1.81 and 0.89.
  */
 export const MVRV_BANDS_FROM = "2011-01-01";
+/** Coin Metrics' BTC price starts on 2010-07-18: one request for all of it serves every chart. */
+export const HISTORY_FROM = "2010-01-01";
 
 export interface MvrvBandsResponse {
   source: string;
@@ -24,7 +31,14 @@ export interface MvrvBandsResponse {
   days: Pick<MvrvBandDay, "time" | "price" | "realizedPrice" | "bands">[];
 }
 
+export interface YtdRoiResponse {
+  source: string;
+  years: YtdRoiYear[];
+}
+
 const round = (value: number) => Number(value.toPrecision(7));
+const btcDaily = (signal?: AbortSignal) =>
+  coinMetricsDaily(["PriceUSD", "CapMVRVCur"], HISTORY_FROM, signal);
 
 /**
  * Daily values of Bitcoin metrics from Coin Metrics, from a UTC day on, following the API's
@@ -67,9 +81,11 @@ export async function coinMetricsDaily(
  * (`CapMVRVCur`). Realized Price is price / MVRV: the community API has no realized cap.
  */
 export async function mvrvBandHistory(signal?: AbortSignal): Promise<MvrvBandsResponse> {
-  const rows = await coinMetricsDaily(["PriceUSD", "CapMVRVCur"], MVRV_BANDS_FROM, signal);
+  const from = Date.parse(MVRV_BANDS_FROM);
   const days = mvrvDeviationBands(
-    rows.map(({ time, values }) => ({ time, price: values.PriceUSD!, mvrv: values.CapMVRVCur! })),
+    (await btcDaily(signal))
+      .filter(({ time }) => time >= from)
+      .map(({ time, values }) => ({ time, price: values.PriceUSD!, mvrv: values.CapMVRVCur! })),
   );
   if (!days.length) throw new MarketDataError("Coin Metrics returned no MVRV history.");
   return {
@@ -80,6 +96,21 @@ export async function mvrvBandHistory(signal?: AbortSignal): Promise<MvrvBandsRe
       price: round(day.price),
       realizedPrice: round(day.realizedPrice),
       bands: day.bands.map(round),
+    })),
+  };
+}
+
+/** BTC Year-To-Date ROI: each year's daily price over its first price, from Coin Metrics. */
+export async function ytdRoiHistory(signal?: AbortSignal): Promise<YtdRoiResponse> {
+  const years = yearToDateRoi(
+    (await btcDaily(signal)).map(({ time, values }) => ({ time, price: values.PriceUSD! })),
+  );
+  if (!years.length) throw new MarketDataError("Coin Metrics returned no price history.");
+  return {
+    source: "Coin Metrics",
+    years: years.map(({ year, points }) => ({
+      year,
+      points: points.map(({ at, roi }) => ({ at, roi: round(roi) })),
     })),
   };
 }

@@ -40,6 +40,29 @@ All), the mouse wheel and the slider under the chart choose the dates; **Log** a
 switch the price scale and keep the dates and hidden lines. The tooltip lists every visible
 line's value for the day under the pointer.
 
+## Year-To-Date ROI
+
+After Into The Cryptoverse's **BTC Year-To-Date ROI**: each year's daily price over its price on
+1 January, all years on one calendar (dates placed in 2000, a leap year, so 1 March lines up with
+1 March). 1 is flat for the year, 0.5 down 50%, 2 up 100%. 2010 counts from its first price, on
+18 July. The current year is the thick orange line; earlier years are purples, each labelled at
+its end. "Latest value" is the current year's last ROI.
+
+- **Start year** chooses the first year drawn (2010 by default, as on Into The Cryptoverse).
+- **Add average** draws the average of the years shown before the current one: the geometric
+  mean of their ROI for each calendar day. A plain average would follow the 2011 and 2013 runs
+  (about 100×) and could not be drawn below zero on a log axis.
+- **Standard deviation** adds bands at the average × e^(±k·σ), σ being the standard deviation of
+  those years' log ROI, k the **SD multiplier**.
+- **Linear** or **Logarithmic** sets the ROI scale; the log axis labels round values (0.3, 0.4 …
+  1, 2, 5) between round ends, fitted to the lines in view.
+- Click years in the legend to hide them; **All** shows every year and **Invert** swaps shown
+  and hidden (hide 2018 and 2026, then Invert, to compare just those two). Hidden years stay
+  hidden when a control redraws the chart.
+
+The math is `yearToDateRoi` and `ytdRoiAverage` in `packages/core/src/ytd-roi.ts`. It uses the
+same Coin Metrics reply as the MVRV bands (`PriceUSD`, all history from 2010).
+
 ## Adding a chart
 
 `coinMetricsDaily(metrics, from)` in `server/btc-metrics.ts` reads any daily BTC metrics of the
