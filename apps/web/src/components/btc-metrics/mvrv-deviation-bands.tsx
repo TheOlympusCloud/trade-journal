@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import * as echarts from "echarts/core";
 import { DataZoomComponent, LegendComponent } from "echarts/components";
 import type { EChartsOption } from "echarts";
@@ -13,6 +13,7 @@ import { useI18n } from "@/components/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { chartIn, useChartEvents } from "./chart-events";
 
 echarts.use([LegendComponent, DataZoomComponent]);
 
@@ -175,10 +176,7 @@ export function MvrvDeviationBands() {
     };
   }, [days, tokens, t, intl]);
 
-  const chart = () => {
-    const host = box.current?.firstElementChild;
-    return host instanceof HTMLElement ? echarts.getInstanceByDom(host) : undefined;
-  };
+  const chart = () => chartIn(box.current);
   const showScale = (next: Scale) => {
     view.current.scale = next;
     setScale(next);
@@ -199,38 +197,19 @@ export function MvrvDeviationBands() {
     }
   };
 
-  // The chart reports every zoom (wheel, drag, slider) and legend click: canvas events never
-  // reach the page, so listen on the chart once it exists (it starts a frame after mounting).
-  useEffect(() => {
-    if (!option) return;
-    let frame = 0;
-    let instance: ReturnType<typeof chart>;
-    const zoomed = () => {
-      const [zoom] = (instance?.getOption().dataZoom ?? []) as { start: number; end: number }[];
+  // Every zoom (wheel, drag, slider) and legend click, as the chart reports them.
+  useChartEvents(box, option, {
+    datazoom: (instance) => {
+      const [zoom] = (instance.getOption().dataZoom ?? []) as { start: number; end: number }[];
       if (zoom) view.current.zoom = { start: zoom.start, end: zoom.end };
       if (!presetting.current) setRange("");
-    };
-    const legend = (event: unknown) => {
+    },
+    legendselectchanged: (instance, event) => {
       const selected = (event as { selected: Record<string, boolean> }).selected;
-      const series = (instance?.getOption().series ?? []) as { name: string }[];
+      const series = (instance.getOption().series ?? []) as { name: string }[];
       view.current.hidden = series.flatMap((s, i) => (selected[s.name] === false ? [i] : []));
-    };
-    const attach = () => {
-      instance = chart();
-      if (!instance) {
-        frame = requestAnimationFrame(attach);
-        return;
-      }
-      instance.on("datazoom", zoomed);
-      instance.on("legendselectchanged", legend);
-    };
-    attach();
-    return () => {
-      cancelAnimationFrame(frame);
-      instance?.off("datazoom", zoomed);
-      instance?.off("legendselectchanged", legend);
-    };
-  }, [option]);
+    },
+  });
 
   const latest = days?.at(-1);
   return (

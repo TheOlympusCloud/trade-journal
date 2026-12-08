@@ -1,4 +1,10 @@
-import { mvrvDeviationBands, type MvrvBandDay } from "@luxalgo/journal-core";
+import {
+  mvrvDeviationBands,
+  yearToDateRoi,
+  type FearGreedDay,
+  type MvrvBandDay,
+  type YtdRoiYear,
+} from "@luxalgo/journal-core";
 import { MarketDataError } from "./market-data/provider";
 import { array, number, readJson, record } from "./market-data/http";
 
@@ -16,6 +22,8 @@ const TTL_MS = 6 * 3_600_000;
  * at February 2023 this start gives mean 1.81 and σ 0.90, Glassnode published 1.81 and 0.89.
  */
 export const MVRV_BANDS_FROM = "2011-01-01";
+/** Coin Metrics' BTC price starts on 2010-07-18: one request for all of it serves every chart. */
+export const HISTORY_FROM = "2010-01-01";
 
 export interface MvrvBandsResponse {
   source: string;
@@ -24,7 +32,25 @@ export interface MvrvBandsResponse {
   days: Pick<MvrvBandDay, "time" | "price" | "realizedPrice" | "bands">[];
 }
 
+/** alternative.me's Crypto Fear & Greed Index: free, keyless, daily since 2018-02-01. */
+const FEAR_GREED = "https://api.alternative.me/fng/?limit=0&format=json";
+const DAY = 86_400_000;
+
+export interface FearGreedResponse {
+  source: string;
+  /** The index's newest reading, which can be a day ahead of the newest price. */
+  latest: { time: number; value: number; label: string };
+  days: (FearGreedDay & { label: string })[];
+}
+
+export interface YtdRoiResponse {
+  source: string;
+  years: YtdRoiYear[];
+}
+
 const round = (value: number) => Number(value.toPrecision(7));
+const btcDaily = (signal?: AbortSignal) =>
+  coinMetricsDaily(["PriceUSD", "CapMVRVCur"], HISTORY_FROM, signal);
 
 /**
  * Daily values of Bitcoin metrics from Coin Metrics, from a UTC day on, following the API's
@@ -67,9 +93,11 @@ export async function coinMetricsDaily(
  * (`CapMVRVCur`). Realized Price is price / MVRV: the community API has no realized cap.
  */
 export async function mvrvBandHistory(signal?: AbortSignal): Promise<MvrvBandsResponse> {
-  const rows = await coinMetricsDaily(["PriceUSD", "CapMVRVCur"], MVRV_BANDS_FROM, signal);
+  const from = Date.parse(MVRV_BANDS_FROM);
   const days = mvrvDeviationBands(
-    rows.map(({ time, values }) => ({ time, price: values.PriceUSD!, mvrv: values.CapMVRVCur! })),
+    (await btcDaily(signal))
+      .filter(({ time }) => time >= from)
+      .map(({ time, values }) => ({ time, price: values.PriceUSD!, mvrv: values.CapMVRVCur! })),
   );
   if (!days.length) throw new MarketDataError("Coin Metrics returned no MVRV history.");
   return {
@@ -81,5 +109,54 @@ export async function mvrvBandHistory(signal?: AbortSignal): Promise<MvrvBandsRe
       realizedPrice: round(day.realizedPrice),
       bands: day.bands.map(round),
     })),
+  };
+}
+
+/** BTC Year-To-Date ROI: each year's daily price over its first price, from Coin Metrics. */
+export async function ytdRoiHistory(signal?: AbortSignal): Promise<YtdRoiResponse> {
+  const years = yearToDateRoi(
+    (await btcDaily(signal)).map(({ time, values }) => ({ time, price: values.PriceUSD! })),
+  );
+  if (!years.length) throw new MarketDataError("Coin Metrics returned no price history.");
+  return {
+    source: "Coin Metrics",
+    years: years.map(({ year, points }) => ({
+      year,
+      points: points.map(({ at, roi }) => ({ at, roi: round(roi) })),
+    })),
+  };
+}
+
+/**
+ * Bitcoin's daily price beside that day's Fear & Greed Index reading. Readings that are not a
+ * whole number from 0 to 100 are left out rather than drawn.
+ */
+export async function fearGreedHistory(signal?: AbortSignal): Promise<FearGreedResponse> {
+  const [body, prices] = await Promise.all([
+    readJson(FEAR_GREED, {}, signal, { ttlMs: TTL_MS, timeoutMs: 60_000 }),
+    btcDaily(signal),
+  ]);
+  const index = new Map<number, { value: number; label: string }>();
+  for (const item of array(record(body).data)) {
+    const row = record(item);
+    const time = Math.floor((number(row.timestamp) * 1000) / DAY) * DAY;
+    const value = number(row.value);
+    if (!Number.isSafeInteger(time) || !Number.isInteger(value) || value < 0 || value > 100)
+      continue;
+    index.set(time, { value, label: String(row.value_classification ?? "").slice(0, 32) });
+  }
+  if (!index.size) throw new MarketDataError("The Fear & Greed Index returned no readings.");
+  const newest = Math.max(...index.keys());
+  const days = prices.flatMap(({ time, values }) => {
+    const reading = index.get(time);
+    const price = values.PriceUSD!;
+    return reading && price > 0 ? [{ time, price: round(price), ...reading }] : [];
+  });
+  if (!days.length)
+    throw new MarketDataError("No Fear & Greed reading falls on a day with a Bitcoin price.");
+  return {
+    source: "alternative.me and Coin Metrics",
+    latest: { time: newest, ...index.get(newest)! },
+    days,
   };
 }

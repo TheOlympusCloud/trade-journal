@@ -40,7 +40,7 @@ touches as little as possible.
 | `apps/web/src/components/shell.tsx` (backtesting)                                        | A "Backtesting" entry in `NAV` after Charts (icon `FlaskConical`).                                                                                                | Re-add the entry and the icon import.                                            |
 | `apps/web/src/components/shell.tsx` (alerts)                                             | An "Alerts" entry in `NAV` after External analysis (icon `BellRing`).                                                                                             | Re-add the entry and the icon import.                                            |
 | `apps/web/src/components/shell.tsx` (BTC metrics)                                        | A "BTC metrics" entry in `NAV` after Strategy research (icon `Bitcoin`).                                                                                          | Re-add the entry and the icon import.                                            |
-| `packages/core/src/index.ts` (BTC metrics)                                               | `export * from "./mvrv-bands";`                                                                                                                                   | Re-add the export.                                                               |
+| `packages/core/src/index.ts` (BTC metrics)                                               | `export * from` `./mvrv-bands`, `./ytd-roi` and `./fear-greed`                                                                                                    | Re-add the exports.                                                              |
 | `apps/web/src/app/layout.tsx` (languages)                                                | Reads the journal's language (`getLocale`, after `connection()`), sets `<html lang>` and wraps the app in `I18nProvider`.                                         | Re-add the three lines and the provider.                                         |
 | `apps/web/src/components/shell.tsx` (languages)                                          | Navigation labels, footer and aria labels through `t()` (`useT`).                                                                                                 | Re-wrap the strings.                                                             |
 | `apps/web/src/lib/use-api.ts`, `lib/api-request.ts` (languages)                          | API error messages are shown through `tr()`.                                                                                                                      | Re-add the `tr` import and call.                                                 |
@@ -241,10 +241,10 @@ structure and re-apply the fix; each one has a test that fails without it.
   `export * as research from "./research"` in `packages/core/src/index.ts`, a `NAV` entry in
   `components/shell.tsx`, the `strategy` alert kind in `lib/alert-preferences.ts` and a
   `fapi.binance.com` entry in `HOST_LIMITS` (`server/market-data/transport.ts`).
-- BTC metrics (docs/btc-metrics.md): `packages/core/src/mvrv-bands.ts`, `server/btc-metrics.ts`,
+- BTC metrics (docs/btc-metrics.md): `packages/core/src/{mvrv-bands,ytd-roi,fear-greed}.ts`, `server/btc-metrics.ts`,
   `app/api/btc-metrics/**`, `app/btc-metrics/page.tsx`, `components/btc-metrics/*`,
-  `lib/btc-metrics.ts`, `lib/i18n/btc-metrics.ts`, tests `mvrv-bands` and `btc-metrics`. It plugs into
-  upstream files only through `export * from "./mvrv-bands"` in `packages/core/src/index.ts` and a
+  `lib/btc-metrics.ts`, `lib/i18n/btc-metrics.ts`, tests `mvrv-bands`, `ytd-roi`, `fear-greed` and `btc-metrics`. It plugs into
+  upstream files only through `export * from` `./mvrv-bands`, `./ytd-roi` and `./fear-greed` in `packages/core/src/index.ts` and a
   `NAV` entry in `components/shell.tsx`.
 - AI coaching (docs/ai-coaching.md): `packages/core/src/behaviour.ts`; `lib/{lesson-tracking,trade-context,goals,plan-draft,note-search,trade-snapshot}.ts`;
   `server/{ai-structured,ai-images,lessons,trade-context,goals,note-search}.ts` (goals and note passages in their own
