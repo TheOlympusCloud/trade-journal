@@ -1,0 +1,85 @@
+import { mvrvDeviationBands, type MvrvBandDay } from "@luxalgo/journal-core";
+import { MarketDataError } from "./market-data/provider";
+import { array, number, readJson, record } from "./market-data/http";
+
+/** Coin Metrics' community API: free, keyless, daily on-chain metrics. */
+const COIN_METRICS = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
+const PAGE_SIZE = 10_000;
+const MAX_PAGES = 10;
+/** Daily data: a reply stays good for hours, and the API allows 10 requests in 6 seconds. */
+const TTL_MS = 6 * 3_600_000;
+
+/**
+ * Where the MVRV bands' all-time statistics start. Coin Metrics' MVRV begins on 2010-07-18
+ * but its first months sit far above Glassnode's (146 on day one: its realized cap starts
+ * near zero), which would inflate the standard deviation for good. From 2011 the two agree:
+ * at February 2023 this start gives mean 1.81 and σ 0.90, Glassnode published 1.81 and 0.89.
+ */
+export const MVRV_BANDS_FROM = "2011-01-01";
+
+export interface MvrvBandsResponse {
+  source: string;
+  from: string;
+  /** What the chart draws, to 7 significant digits (the reply is about half the size). */
+  days: Pick<MvrvBandDay, "time" | "price" | "realizedPrice" | "bands">[];
+}
+
+const round = (value: number) => Number(value.toPrecision(7));
+
+/**
+ * Daily values of Bitcoin metrics from Coin Metrics, from a UTC day on, following the API's
+ * pages. A metric missing on a day (the newest day often lacks MVRV) reads as NaN.
+ */
+export async function coinMetricsDaily(
+  metrics: string[],
+  from: string,
+  signal?: AbortSignal,
+): Promise<{ time: number; values: Record<string, number> }[]> {
+  const query = new URLSearchParams({
+    assets: "btc",
+    metrics: metrics.join(","),
+    frequency: "1d",
+    start_time: from,
+    page_size: String(PAGE_SIZE),
+  });
+  const rows: { time: number; values: Record<string, number> }[] = [];
+  let url: string | null = `${COIN_METRICS}?${query}`;
+  for (let page = 0; url; page += 1) {
+    if (page === MAX_PAGES) throw new MarketDataError("Coin Metrics returned too many pages.");
+    const body = record(await readJson(url, {}, signal, { ttlMs: TTL_MS, timeoutMs: 60_000 }));
+    for (const item of array(body.data)) {
+      const row = record(item);
+      const time = Date.parse(`${String(row.time).slice(0, 10)}T00:00:00Z`);
+      if (!Number.isFinite(time)) throw new MarketDataError("Coin Metrics returned a bad date.");
+      rows.push({ time, values: Object.fromEntries(metrics.map((m) => [m, number(row[m])])) });
+    }
+    const next = typeof body.next_page_url === "string" ? body.next_page_url : null;
+    // Only follow pages on the same API: the reply decides where the server reads next.
+    if (next && !next.startsWith(`${COIN_METRICS}?`))
+      throw new MarketDataError("Coin Metrics pointed to an unexpected next page.");
+    url = next;
+  }
+  return rows;
+}
+
+/**
+ * BTC: MVRV Extreme Deviation Pricing Bands, built from Coin Metrics' price and MVRV
+ * (`CapMVRVCur`). Realized Price is price / MVRV: the community API has no realized cap.
+ */
+export async function mvrvBandHistory(signal?: AbortSignal): Promise<MvrvBandsResponse> {
+  const rows = await coinMetricsDaily(["PriceUSD", "CapMVRVCur"], MVRV_BANDS_FROM, signal);
+  const days = mvrvDeviationBands(
+    rows.map(({ time, values }) => ({ time, price: values.PriceUSD!, mvrv: values.CapMVRVCur! })),
+  );
+  if (!days.length) throw new MarketDataError("Coin Metrics returned no MVRV history.");
+  return {
+    source: "Coin Metrics",
+    from: MVRV_BANDS_FROM,
+    days: days.map((day) => ({
+      time: day.time,
+      price: round(day.price),
+      realizedPrice: round(day.realizedPrice),
+      bands: day.bands.map(round),
+    })),
+  };
+}
